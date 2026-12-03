@@ -110,11 +110,43 @@ function brief(ex, max = 380) {
   let out = ""; for (const p of parts) { if ((out + p).length > max && out) break; out += p; if (out.length >= 160) break; }
   return out.trim() || ex.slice(0, max);
 }
+// ---- compose: builds a varied, natural answer from a verified extract (templates + slots, no language model) ----
+const OPEN = {
+  ar: { def: ["إليك التعريف: ", "باختصار، ", "بحسب المصادر، ", "الجواب: ", "ببساطة، "], how: ["الجواب باختصار: ", "يمكن تفسير ذلك هكذا: ", "السبب أو الطريقة باختصار: "], gen: ["وجدت لك هذا: ", "إليك ما يلزم: ", "المعلومة المتحقق منها: "] },
+  en: { def: ["In short, ", "Here is the definition: ", "According to the sources, "], how: ["Briefly: ", "Here is how it works: "], gen: ["Here is what I found: ", "Verified answer: "] },
+  fr: { def: ["En bref, ", "Voici la définition : ", "D'après les sources, "], how: ["En résumé : ", "Voici l'explication : "], gen: ["Voici ce que j'ai trouvé : ", "Réponse vérifiée : "] },
+  zh: { def: ["简而言之，", "定义如下：", "根据资料，"], how: ["简要说明：", "原因如下："], gen: ["我找到的信息：", "已核实的答案："] }
+};
+const CLOSE = {
+  ar: ["هل تريد أن أشرح أكثر أو أعطيك مثالاً؟", "إن أحببت فعّل «وضع الدراسة» لشرح أوسع.", "اسألني عن أي جزء لم يتضح لك.", "هل أبسّطها أكثر؟", ""],
+  en: ["Want me to explain more or give an example?", "Ask me about any part that is unclear.", ""],
+  fr: ["Veux-tu plus d'explications ou un exemple ?", "Demande-moi ce qui n'est pas clair.", ""],
+  zh: ["需要我再解释或举个例子吗？", "不清楚的地方可以继续问我。", ""]
+};
+const lastPick = {};
+function pick(arr, key) { let i = Math.floor(Math.random() * arr.length); if (arr.length > 1 && i === lastPick[key]) i = (i + 1) % arr.length; lastPick[key] = i; return arr[i]; }
+function sentences(t) { return (String(t).replace(/\s+/g, " ").match(/[^.؟?!۔。]+[.؟?!۔。]?/g) || [t]).map(x => x.trim()).filter(x => x.length > 8); }
+function compose(query, title, extract, lang, study) {
+  const L2 = OPEN[lang] ? lang : "ar", ss = sentences(extract);
+  if (!ss.length) return brief(extract);
+  const kind = /^(كيف|لماذا|لم\b|how|why|pourquoi|comment|为什么|怎么)/i.test(query) ? "how" : /^(ما|من|ماذا|what|who|qu['’]est|qui|什么|谁)/i.test(query) ? "def" : "gen";
+  const first = ss[0].length > 280 ? brief(ss[0], 280) : ss[0];
+  let body = first;
+  const more = []; let len = first.length;
+  for (let i = 1; i < ss.length && more.length < (study ? 4 : 2); i++) { if (len + ss[i].length > (study ? 900 : 520)) break; more.push(ss[i]); len += ss[i].length; }
+  let out = pick(OPEN[L2][kind], "o" + L2 + kind) + body;
+  if (more.length) {
+    if (study) out += "\n\n" + (L2 === "ar" ? "نقاط للمراجعة:" : L2 === "fr" ? "À retenir :" : L2 === "zh" ? "复习要点：" : "Key points:") + "\n" + more.map(x => "• " + x).join("\n");
+    else out += " " + more.join(" ");
+  }
+  const c = pick(CLOSE[L2], "c" + L2); if (c) out += "\n\n" + c;
+  return out;
+}
 // returns { text, learn, silent, meta } — text is the short, verified answer the mini brain says as its own
 async function answerFull(b) {
   const agent = String(b.agent || "tutor");
   if (agent !== "tutor") return { text: agent === "test" ? "ok" : "n/a" };
-  const { lang, query } = prepare(b);
+  const { lang, query, q: rawQ } = prepare(b);
   { const c = canned(b); if (c) return { text: c, silent: true }; }
   const [s, d] = await Promise.all([
     getJson(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&utf8=1&srsearch=${encodeURIComponent(query)}`),
@@ -131,10 +163,10 @@ async function answerFull(b) {
     const second = ddg ? agrees(ex.slice(0, 400), ddg) : false;
     if (!fit && !second) continue;                                  // not verified -> never shown
     const u = w.content_urls && w.content_urls.desktop && w.content_urls.desktop.page;
-    return { text: brief(ex), learn: true, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
+    return { text: compose(rawQ, w.title || hit.title, ex, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
   }
   if (ddg && titleFits(query, d.Heading || "") && relevant(query, (d.Heading || "") + " " + ddg.slice(0, 200)))
-    return { text: brief(ddg), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
+    return { text: compose(rawQ, d.Heading || "", ddg, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
   return { text: NONE[lang], silent: true };
 }
 async function answer(b) { return (await answerFull(b)).text; }
