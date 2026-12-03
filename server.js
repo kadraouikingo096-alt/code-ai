@@ -8,6 +8,8 @@ const COMPANY = process.env.COMPANY || "rumh";   // change from Render > Environ
 const LLM_URL = process.env.LLM_URL || "";   // e.g. http://localhost:11434/v1/chat/completions (Ollama) or any OpenAI-compatible URL
 const LLM_MODEL = process.env.LLM_MODEL || "";
 const LLM_KEY = process.env.LLM_KEY || "";
+const SUPABASE_URL = process.env.SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || ""; // public anon key (safe for browsers)
 const ACCESS_KEY = process.env.ACCESS_KEY || ""; // optional: if set, the page must send it (not needed for personal use)
 const UA = { "User-Agent": "code-ai-agent/1.0 (student helper)" };
 const STOP = {
@@ -37,7 +39,7 @@ function prepare(b) {
 async function getJson(url) { try { const r = await fetch(url, { headers: UA }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 const HELLO = /^(مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين|هلا|سلام|السلام عليكم|صباح الخير|مساء الخير|شكرا|شكراً|hello|hi|hey|thanks|thank you|good (morning|evening)|bonjour|salut|merci|coucou|你好|您好|谢谢)(\s|$|[!.,؟?،])/i;
 const SMALLTALK = /(كيف حالك|كيف الحال|شلونك|اخبارك|أخبارك|how are you|what'?s up|ça va|comment (vas-tu|allez-vous)|你好吗)/i;
-const IDENT = /^(من\s*(انت|أنت|أنتَ|انتي)|من\s*هو\s*code|ما\s*(اسمك|إسمك)|ما\s*هو\s*اسمك|ماذا\s*(تستطيع|تفعل|تقدر)|ماذا\s*يمكنك|ما\s*(هي\s*)?(مهامك|وظيفتك)|عرّف\s*بنفسك|عرف\s*بنفسك|who\s*are\s*you|what\s*(is\s*your\s*name|are\s*you|can\s*you\s*do)|your\s*name|qui\s*es-tu|tu\s*es\s*qui|comment\s*t'appelles-tu|que\s*(peux|sais)-tu\s*faire|你是谁|你叫什么|你能做什么)/i;
+const IDENT = /^(من\s*(انت|أنت|أنتَ|انتي)(?![\u0600-\u06FF])|من\s*هو\s*code|ما\s*(اسمك|إسمك)|ما\s*هو\s*اسمك|ماذا\s*(تستطيع|تفعل|تقدر)|ماذا\s*يمكنك|ما\s*(هي\s*)?(مهامك|وظيفتك)|عرّف\s*بنفسك|عرف\s*بنفسك|who\s*are\s*you|what\s*(is\s*your\s*name|are\s*you|can\s*you\s*do)|your\s*name|qui\s*es-tu|tu\s*es\s*qui|comment\s*t'appelles-tu|que\s*(peux|sais)-tu\s*faire|你是谁|你叫什么|你能做什么)/i;
 const WHOAMI = {
   ar: "أنا **code-ai**، مساعد دراسة عربي طوّرته شركة " + COMPANY + ". 🎓\n\n- أحسب المسائل البسيطة مباشرة، مثل 15+27.\n- أبحث لك عن المواضيع في ويكيبيديا والإنترنت.\n- وعندما يُربط بي نموذج لغوي أشرح الدروس وأساعد في الدراسة بعمق أكبر.\n\nاسألني عن موضوع محدد وسأبدأ.",
   en: "I'm **code-ai**, a study assistant. 🎓\n\n- I solve simple math instantly, e.g. 15+27.\n- I look topics up on Wikipedia and the web.\n- When a language model is connected, I explain lessons in more depth.\n\nAsk me about a specific topic to begin.",
@@ -70,8 +72,10 @@ const GREET = {
   fr: "Bonjour ! 👋 Je suis en mode recherche : pose-moi une question sur un sujet précis, par ex. « Qu'est-ce que la gravité ? ». Pour un calcul simple, écris par ex. 15+27.",
   zh: "你好！👋 我现在是搜索模式：请问一个具体的话题，例如“什么是重力？”。简单的计算可以直接输入，如 15+27。"
 };
+const IDENT2 = /(تعرف(ني|نا)\s*(ب)?نفسك|عرف(ني|نا)\s*(ب)?نفسك|قدم\s*نفسك|قدّم\s*نفسك|من\s*(انت|أنت)(?![\u0600-\u06FF])|ما\s*اسمك|introduce\s*yourself|who\s*are\s*you|tell\s*me\s*about\s*yourself|présente-toi|qui\s*es-tu|你是谁|介绍一下你自己)/i;
 function canned(b) {
   const _p = prepare(b), _q = _p.q.trim();
+  if (_q.length <= 80 && IDENT2.test(_q)) return LLM_ON ? WHO_FULL[_p.lang] : WHOAMI[_p.lang];
   if (_q.length <= 60 && IDENT.test(_q.replace(/[؟?!.،,]/g, " ").trim())) return LLM_ON ? WHO_FULL[_p.lang] : WHOAMI[_p.lang];
   if (_q.length <= 50 && HOW.test(_q)) return HOW_R[_p.lang];
   if (_q.length <= 40 && (HELLO.test(_q) || SMALLTALK.test(_q))) return LLM_ON ? GREET_FULL[_p.lang] : GREET[_p.lang];
@@ -244,10 +248,36 @@ function localGame(q, lang) {
 const IMG_INTENT = /^(ارسم|صمم|اصنع|أنشئ|انشئ|اعمل|اريد|أريد|اعطني|أعطني|draw|design|make|create|dessine|crée|cree|fais|画|设计|做)[\s\S]{0,80}(شعار|ملصق|بوستر|أيقونة|ايقونة|صورة|رسم|logo|poster|icon|image|picture|affiche|logo|标志|海报|图标|图片)/i;
 const GAME_INTENT = /(لعبة|العاب|ألعاب|game|jeu|游戏)/i;
 
+// ---- Q&A file: many questions with several varied answers (edit qa.json to add more) ----
+const QA_FILE = path.join(__dirname, "qa.json");
+let QA = [];
+function qaNorm(t) {
+  return String(t || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/[^\p{L}\p{N}\s+]/gu, " ").replace(/\s+/g, " ").trim();
+}
+const QA_STOP = new Set(["ما", "هو", "هي", "ماهو", "ماهي", "يا", "لي", "لك", "من", "في", "هل"]);
+function qaTok(t) { return qaNorm(t).split(" ").filter(w => w && !QA_STOP.has(w)).map(w => w.length > 3 && w.startsWith("ال") ? w.slice(2) : w); }
+try {
+  QA = JSON.parse(fs.readFileSync(QA_FILE, "utf8")).map(e => ({ a: e.a, qs: e.q.map(qaTok).filter(x => x.length), last: -1 }));
+} catch (e) { QA = []; }
+function qaFind(q) {
+  const Q = qaTok(q); if (!Q.length || Q.length > 12) return null;
+  const qs = new Set(Q); let best = null, bs = 0;
+  for (const e of QA) for (const P of e.qs) {
+    let c = 0; for (const w of P) if (qs.has(w)) c++;
+    const sc = c / Math.max(P.length, Q.length);
+    if (sc > bs) { bs = sc; best = e; }
+  }
+  if (!best || bs < 0.75) return null;
+  let i = Math.floor(Math.random() * best.a.length);
+  if (best.a.length > 1 && i === best.last) i = (i + 1) % best.a.length;
+  best.last = i; return best.a[i];
+}
 async function replyFull(b) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
   { const c = canned(b); if (c) return { text: c, silent: true }; }  // greetings / "who are you": instant
+  { const m = String(b.mode || ""); if (m !== "image" && m !== "code") { const pq = prepare(b).q; const r = pq.length <= 120 && qaFind(pq); if (r) return { text: r, silent: true }; } }
   if (!LLM_ON) {                                   // built-in generators (no language model needed)
     const p = prepare(b), mode = String(b.mode || "");
     if (mode === "image" || (p.q.length <= 120 && IMG_INTENT.test(p.q))) return { text: localImage(p.q, p.lang), silent: true };
@@ -269,7 +299,13 @@ const PAGE = path.join(__dirname, "index.html");
 const server = http.createServer((req, res) => {
   const url = (req.url || "/").split("?")[0];
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
-  if (req.method === "GET" && url === "/health") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify({ ok: true, llm: !!(LLM_URL && LLM_MODEL) })); }
+  if (req.method === "GET" && url === "/config") { res.writeHead(200, { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-cache" }); return res.end(JSON.stringify({ url: SUPABASE_URL, key: SUPABASE_ANON_KEY })); }
+  if (req.method === "GET" && (url === "/favicon.svg" || url === "/favicon.png" || url === "/favicon.ico")) {
+    const f = url === "/favicon.svg" ? "favicon.svg" : "favicon.png";
+    return fs.readFile(path.join(__dirname, f), (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { "Content-Type": f.endsWith("svg") ? "image/svg+xml" : "image/png", "Cache-Control": "public, max-age=86400" }); res.end(d); });
+  }
+  if (req.method === "GET" && url === "/google6cc46c5302f33d8a.html") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end("google-site-verification: google6cc46c5302f33d8a.html"); }
+  if (req.method === "GET" && url === "/health") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify({ ok: true, llm: !!(LLM_URL && LLM_MODEL), qa: QA.length })); }
   if (req.method === "GET" && (url === "/" || url === "/index.html")) {
     fs.readFile(PAGE, (e, d) => { if (e) { res.writeHead(404); return res.end("index.html missing"); } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(d); });
     return;
