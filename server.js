@@ -11,7 +11,7 @@ const LLM_KEY = process.env.LLM_KEY || "";
 const SUPABASE_URL = process.env.SUPABASE_URL || "";
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || ""; // public anon key (safe for browsers)
 const ACCESS_KEY = process.env.ACCESS_KEY || ""; // optional: if set, the page must send it (not needed for personal use)
-const UA = { "User-Agent": "code-ai-agent/1.0 (student helper)" };
+const UA = { "User-Agent": "kora-agent/1.0 (student helper)" };
 const STOP = {
   ar: ["اشرح","لي","عرف","عرّف","لخص","لخّص","ما","هو","هي","هم","من","ماذا","اين","أين","متى","كيف","لماذا","هل","كم","عن","في","معنى","تعريف","اخبرني","أخبرني","حدثني","حدّثني","معلومات","عني","ببساطة"],
   en: ["what","is","are","was","who","whom","where","when","how","why","explain","tell","me","about","define","the","a","an","of","please","does","do","mean"],
@@ -41,23 +41,23 @@ const HELLO = /^(مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين
 const SMALLTALK = /(كيف حالك|كيف الحال|شلونك|اخبارك|أخبارك|how are you|what'?s up|ça va|comment (vas-tu|allez-vous)|你好吗)/i;
 const IDENT = /^(من\s*(انت|أنت|أنتَ|انتي)(?![\u0600-\u06FF])|من\s*هو\s*code|ما\s*(اسمك|إسمك)|ما\s*هو\s*اسمك|ماذا\s*(تستطيع|تفعل|تقدر)|ماذا\s*يمكنك|ما\s*(هي\s*)?(مهامك|وظيفتك)|عرّف\s*بنفسك|عرف\s*بنفسك|who\s*are\s*you|what\s*(is\s*your\s*name|are\s*you|can\s*you\s*do)|your\s*name|qui\s*es-tu|tu\s*es\s*qui|comment\s*t'appelles-tu|que\s*(peux|sais)-tu\s*faire|你是谁|你叫什么|你能做什么)/i;
 const WHOAMI = {
-  ar: "أنا **code-ai**، مساعد دراسة عربي طوّرته شركة " + COMPANY + ". 🎓\n\n- أحسب المسائل البسيطة مباشرة، مثل 15+27.\n- أبحث لك عن المواضيع في ويكيبيديا والإنترنت.\n- وعندما يُربط بي نموذج لغوي أشرح الدروس وأساعد في الدراسة بعمق أكبر.\n\nاسألني عن موضوع محدد وسأبدأ.",
-  en: "I'm **code-ai**, a study assistant. 🎓\n\n- I solve simple math instantly, e.g. 15+27.\n- I look topics up on Wikipedia and the web.\n- When a language model is connected, I explain lessons in more depth.\n\nAsk me about a specific topic to begin.",
-  fr: "Je suis **code-ai**, un assistant d'étude. 🎓\n\n- Je résous les calculs simples, par ex. 15+27.\n- Je cherche les sujets sur Wikipédia et le web.\n- Avec un modèle de langage connecté, j'explique les cours plus en profondeur.\n\nPose-moi une question sur un sujet précis.",
-  zh: "我是 **code-ai**，学习助手。🎓\n\n- 简单计算直接得出，如 15+27。\n- 在维基百科和网络上查找话题。\n- 连接语言模型后，可以更深入地讲解课程。\n\n请问一个具体的话题。"
+  ar: "أنا **Kora**، مساعد دراسة عربي طوّرته شركة " + COMPANY + ". 🎓\n\n- أحسب المسائل البسيطة مباشرة، مثل 15+27.\n- أبحث لك عن المواضيع في ويكيبيديا والإنترنت.\n- وعندما يُربط بي نموذج لغوي أشرح الدروس وأساعد في الدراسة بعمق أكبر.\n\nاسألني عن موضوع محدد وسأبدأ.",
+  en: "I'm **Kora**, a study assistant. 🎓\n\n- I solve simple math instantly, e.g. 15+27.\n- I look topics up on Wikipedia and the web.\n- When a language model is connected, I explain lessons in more depth.\n\nAsk me about a specific topic to begin.",
+  fr: "Je suis **Kora**, un assistant d'étude. 🎓\n\n- Je résous les calculs simples, par ex. 15+27.\n- Je cherche les sujets sur Wikipédia et le web.\n- Avec un modèle de langage connecté, j'explique les cours plus en profondeur.\n\nPose-moi une question sur un sujet précis.",
+  zh: "我是 **Kora**，学习助手。🎓\n\n- 简单计算直接得出，如 15+27。\n- 在维基百科和网络上查找话题。\n- 连接语言模型后，可以更深入地讲解课程。\n\n请问一个具体的话题。"
 };
 const LLM_ON = !!(LLM_URL && LLM_MODEL);
 const GREET_FULL = {
-  ar: "مرحباً بك! 😊 أنا code-ai، مساعدك في الدراسة والإبداع.\nيمكنني مساعدتك في شرح الدروس، وحل المسائل خطوة بخطوة، وكتابة النصوص، وتصميم الصور والشعارات، وحتى صناعة ألعاب بسيطة.\nما المادة أو الموضوع الذي تريد أن نبدأ به اليوم؟",
-  en: "Welcome! 😊 I'm code-ai, your study and creativity assistant.\nI can explain lessons, solve problems step by step, write texts, design images and logos, and even build simple games.\nWhich subject or topic would you like to start with today?",
-  fr: "Bienvenue ! 😊 Je suis code-ai, ton assistant d'étude et de création.\nJe peux expliquer des cours, résoudre des problèmes pas à pas, rédiger des textes, concevoir des images et logos, et même créer de petits jeux.\nPar quelle matière ou quel sujet veux-tu commencer aujourd'hui ?",
-  zh: "欢迎！😊 我是 code-ai，你的学习与创作助手。\n我可以讲解课程、一步步解题、写文章、设计图片和标志，甚至制作简单的小游戏。\n今天你想从哪个科目或话题开始？"
+  ar: "مرحباً بك! 😊 أنا Kora، مساعدك في الدراسة والإبداع.\nيمكنني مساعدتك في شرح الدروس، وحل المسائل خطوة بخطوة، وكتابة النصوص، وتصميم الصور والشعارات، وحتى صناعة ألعاب بسيطة.\nما المادة أو الموضوع الذي تريد أن نبدأ به اليوم؟",
+  en: "Welcome! 😊 I'm Kora, your study and creativity assistant.\nI can explain lessons, solve problems step by step, write texts, design images and logos, and even build simple games.\nWhich subject or topic would you like to start with today?",
+  fr: "Bienvenue ! 😊 Je suis Kora, ton assistant d'étude et de création.\nJe peux expliquer des cours, résoudre des problèmes pas à pas, rédiger des textes, concevoir des images et logos, et même créer de petits jeux.\nPar quelle matière ou quel sujet veux-tu commencer aujourd'hui ?",
+  zh: "欢迎！😊 我是 Kora，你的学习与创作助手。\n我可以讲解课程、一步步解题、写文章、设计图片和标志，甚至制作简单的小游戏。\n今天你想从哪个科目或话题开始？"
 };
 const WHO_FULL = {
-  ar: `أنا code-ai، مساعد ذكاء اصطناعي يعمل كمعلّم ودود ومساعد إبداعي للطلاب في جميع المواد والمستويات. طوّرته شركة ${COMPANY}.\nيمكنني مساعدتك في:\n• شرح الدروس بطريقة مبسطة خطوة بخطوة\n• حل المسائل وتعليمك طريقة الحل\n• تصميم شعارات وملصقات ورسومات\n• صناعة ألعاب بسيطة\nأنا ذكاء اصطناعي ولست إنساناً، وقد أخطئ أحياناً، لذلك إذا لم أكن متأكداً من شيء سأخبرك بذلك.\nماذا تحب أن نتعلم أو نصنع معاً؟`,
-  en: `I'm code-ai, an AI assistant that works as a friendly tutor and creative helper for students of all subjects and levels. I was developed by ${COMPANY}.\nI can help you with:\n• Explaining lessons simply, step by step\n• Solving problems and teaching you the method\n• Designing logos, posters and drawings\n• Making simple games\nI'm an AI, not a human, and I can make mistakes, so if I'm not sure about something I'll tell you.\nWhat would you like to learn or make together?`,
-  fr: `Je suis code-ai, un assistant d'IA qui fait office de tuteur bienveillant et d'aide créative pour les élèves de toutes matières et de tous niveaux. J'ai été développé par ${COMPANY}.\nJe peux t'aider à :\n• Expliquer les cours simplement, étape par étape\n• Résoudre des problèmes et t'apprendre la méthode\n• Concevoir des logos, affiches et dessins\n• Créer de petits jeux\nJe suis une IA, pas un humain, et je peux me tromper ; si je ne suis pas sûr, je te le dirai.\nQu'aimerais-tu apprendre ou créer ensemble ?`,
-  zh: `我是 code-ai，一个 AI 助手，是面向各科目、各年级学生的友好老师和创意帮手，由 ${COMPANY} 开发。\n我可以帮你：\n• 循序渐进、通俗地讲解课程\n• 解题并教你方法\n• 设计标志、海报和插画\n• 制作简单的小游戏\n我是 AI 而不是人类，也可能出错；不确定时我会告诉你。\n你想一起学习或创作什么？`
+  ar: `أنا Kora، مساعد ذكاء اصطناعي يعمل كمعلّم ودود ومساعد إبداعي للطلاب في جميع المواد والمستويات. طوّرته شركة ${COMPANY}.\nيمكنني مساعدتك في:\n• شرح الدروس بطريقة مبسطة خطوة بخطوة\n• حل المسائل وتعليمك طريقة الحل\n• تصميم شعارات وملصقات ورسومات\n• صناعة ألعاب بسيطة\nأنا ذكاء اصطناعي ولست إنساناً، وقد أخطئ أحياناً، لذلك إذا لم أكن متأكداً من شيء سأخبرك بذلك.\nماذا تحب أن نتعلم أو نصنع معاً؟`,
+  en: `I'm Kora, an AI assistant that works as a friendly tutor and creative helper for students of all subjects and levels. I was developed by ${COMPANY}.\nI can help you with:\n• Explaining lessons simply, step by step\n• Solving problems and teaching you the method\n• Designing logos, posters and drawings\n• Making simple games\nI'm an AI, not a human, and I can make mistakes, so if I'm not sure about something I'll tell you.\nWhat would you like to learn or make together?`,
+  fr: `Je suis Kora, un assistant d'IA qui fait office de tuteur bienveillant et d'aide créative pour les élèves de toutes matières et de tous niveaux. J'ai été développé par ${COMPANY}.\nJe peux t'aider à :\n• Expliquer les cours simplement, étape par étape\n• Résoudre des problèmes et t'apprendre la méthode\n• Concevoir des logos, affiches et dessins\n• Créer de petits jeux\nJe suis une IA, pas un humain, et je peux me tromper ; si je ne suis pas sûr, je te le dirai.\nQu'aimerais-tu apprendre ou créer ensemble ?`,
+  zh: `我是 Kora，一个 AI 助手，是面向各科目、各年级学生的友好老师和创意帮手，由 ${COMPANY} 开发。\n我可以帮你：\n• 循序渐进、通俗地讲解课程\n• 解题并教你方法\n• 设计标志、海报和插画\n• 制作简单的小游戏\n我是 AI 而不是人类，也可能出错；不确定时我会告诉你。\n你想一起学习或创作什么？`
 };
 const HOW = /(كيف\s*(حالك|الحال|حالكم)|شلونك|اخبارك|أخبارك|how\s*are\s*you|how'?s\s*it\s*going|ça\s*va|comment\s*(vas-tu|allez-vous|ça\s*va)|你好吗|你怎么样)/i;
 const HOW_R = {
@@ -203,7 +203,7 @@ function localImage(q, lang) {
 <circle cx="${W * 0.88}" cy="${H * 0.1}" r="${W * 0.28}" fill="${acc}" opacity=".10"/><circle cx="${W * 0.08}" cy="${H * 0.95}" r="${W * 0.34}" fill="${acc}" opacity=".08"/>
 <g filter="url(#sh)">${shapeSvg(kind, cx, cy, s, acc)}</g>
 ${text ? `<text x="${cx}" y="${poster ? 470 : 330}" text-anchor="middle" font-family="Tahoma,Arial,sans-serif" font-size="${fs}" font-weight="700" fill="${acc}">${xmlEsc(text)}</text>` : ""}
-${poster && !text ? `<text x="${cx}" y="480" text-anchor="middle" font-family="Tahoma,Arial,sans-serif" font-size="34" font-weight="700" fill="${acc}">code-ai</text>` : ""}
+${poster && !text ? `<text x="${cx}" y="480" text-anchor="middle" font-family="Tahoma,Arial,sans-serif" font-size="34" font-weight="700" fill="${acc}">Kora</text>` : ""}
 </svg>`;
   const cap = { ar: "تفضّل التصميم، يمكنك تحميله بصيغة SVG أو PNG. جرّب تغيير اللون أو الشكل أو الاسم، مثل: «شعار أحمر نجمة باسم رُمح».", en: "Here is your design — download it as SVG or PNG. Try another colour, shape or name, e.g. “a red star logo named Rumh”.", fr: "Voici ton design, téléchargeable en SVG ou PNG. Essaie une autre couleur, forme ou nom, ex. « logo étoile rouge nommé Rumh ».", zh: "这是你的设计，可下载为 SVG 或 PNG。可以换颜色、形状或名字，例如“红色星星标志，名叫 Rumh”。" }[lang];
   return cap + "\n\n```svg\n" + svg + "\n```";
@@ -322,5 +322,5 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(out));
   });
 });
-if (require.main === module) server.listen(PORT, () => console.log("code-ai on http://localhost:" + PORT + (LLM_URL ? "  (model: " + LLM_MODEL + ")" : "  (search mode: Wikipedia + web)")));
+if (require.main === module) server.listen(PORT, () => console.log("Kora on http://localhost:" + PORT + (LLM_URL ? "  (model: " + LLM_MODEL + ")" : "  (search mode: Wikipedia + web)")));
 module.exports = { reply, replyFull, answer, answerFull, prepare, server };
