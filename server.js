@@ -5,8 +5,8 @@ const fs = require("fs");
 const path = require("path");
 const PORT = process.env.PORT || 8787;
 const COMPANY = process.env.COMPANY || "rumh";   // change from Render > Environment without touching the code
-const SUPABASE_URL = process.env.SUPABASE_URL || "";
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || ""; // public anon key (safe for browsers)
+const SUPABASE_URL = (() => { const u = String(process.env.SUPABASE_URL || "").trim(); if (!u) return ""; try { return new URL(u.startsWith("http") ? u : "https://" + u).origin; } catch (e) { return ""; } })(); // keeps only https://xxxx.supabase.co even if a path like /rest/v1/ was pasted
+const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || "").trim(); // public anon key (safe for browsers)
 const ACCESS_KEY = process.env.ACCESS_KEY || ""; // optional: if set, the page must send it (not needed for personal use)
 const UA = { "User-Agent": "ersoub-agent/2.0 (AI and software assistant)" };
 const STOP = {
@@ -313,6 +313,12 @@ const server = http.createServer((req, res) => {
     return fs.readFile(path.join(__dirname, f), (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { "Content-Type": f.endsWith("svg") ? "image/svg+xml" : "image/png", "Cache-Control": "public, max-age=86400" }); res.end(d); });
   }
   if (req.method === "GET" && url === "/google6cc46c5302f33d8a.html") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end("google-site-verification: google6cc46c5302f33d8a.html"); }
+  if (req.method === "GET" && (url === "/robots.txt" || url === "/sitemap.xml")) {
+    const base = process.env.SITE_URL || ("https://" + String(req.headers.host || "ersoub-ai-app.onrender.com"));
+    if (url === "/robots.txt") { res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("User-agent: *\nAllow: /\nDisallow: /api\nSitemap: " + base + "/sitemap.xml\n"); }
+    res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8" });
+    return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + base + '/</loc></url></urlset>');
+  }
   if (req.method === "GET" && url === "/health") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify({ ok: true, qa: QA.length, focus: ["ai-ml", "software-engineering", "game-development", "systems-architecture", "scientific-research", "writing-translation", "data-analysis"] })); }
   if (req.method === "GET" && (url === "/" || url === "/index.html")) {
     fs.readFile(PAGE, (e, d) => { if (e) { res.writeHead(404); return res.end("index.html missing"); } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(d); });
