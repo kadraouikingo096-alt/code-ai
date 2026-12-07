@@ -4,14 +4,11 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const PORT = process.env.PORT || 8787;
-const COMPANY = process.env.COMPANY || "rumh";   // change from Render > Environment without touching the code
-const LLM_URL = process.env.LLM_URL || "";   // e.g. http://localhost:11434/v1/chat/completions (Ollama) or any OpenAI-compatible URL
-const LLM_MODEL = process.env.LLM_MODEL || "";
-const LLM_KEY = process.env.LLM_KEY || "";
-const SUPABASE_URL = process.env.SUPABASE_URL || "";
-const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || ""; // public anon key (safe for browsers)
+const COMPANY = process.env.COMPANY || "eaurasmal";   // change from Render > Environment without touching the code
+const SUPABASE_URL = (() => { const u = String(process.env.SUPABASE_URL || "").trim(); if (!u) return ""; try { return new URL(u.startsWith("http") ? u : "https://" + u).origin; } catch (e) { return ""; } })(); // keeps only https://xxxx.supabase.co even if a path like /rest/v1/ was pasted
+const SUPABASE_ANON_KEY = String(process.env.SUPABASE_ANON_KEY || "").trim(); // public anon key (safe for browsers)
 const ACCESS_KEY = process.env.ACCESS_KEY || ""; // optional: if set, the page must send it (not needed for personal use)
-const UA = { "User-Agent": "code-ai-agent/1.0 (student helper)" };
+const UA = { "User-Agent": "ersoub-agent/2.0 (AI and software assistant)" };
 const STOP = {
   ar: ["اشرح","لي","عرف","عرّف","لخص","لخّص","ما","هو","هي","هم","من","ماذا","اين","أين","متى","كيف","لماذا","هل","كم","عن","في","معنى","تعريف","اخبرني","أخبرني","حدثني","حدّثني","معلومات","عني","ببساطة"],
   en: ["what","is","are","was","who","whom","where","when","how","why","explain","tell","me","about","define","the","a","an","of","please","does","do","mean"],
@@ -23,6 +20,12 @@ const NONE = {
   en: "I couldn't find a reliable answer on Wikipedia or the web. Try rephrasing with more specific words.",
   fr: "Je n'ai pas trouvé de réponse fiable sur Wikipédia ni sur le web. Essaie une autre formulation.",
   zh: "在维基百科和网络上没有找到可靠的答案，请换一种问法。"
+};
+const NEED_MODEL = {
+  ar: "هذا الطلب يحتاج إلى كتابة أكواد أو شرح أعمق مما أستطيعه الآن. جرّب وصفاً أبسط، أو اطلب لعبة جاهزة مثل «اصنع لي لعبة الثعبان»، أو اسألني عن معلومة محددة.",
+  en: "This request needs more code writing or deeper explanation than I can do right now. Try a simpler description, ask for a ready-made game like “make me a snake game”, or ask for a specific fact.",
+  fr: "Cette demande nécessite plus de code ou d'explications que ce que je peux faire pour l'instant. Essaie une description plus simple, un jeu prêt à l'emploi comme « fais un jeu de serpent », ou une question précise.",
+  zh: "这个请求需要比我目前能做到的更多代码或更深入的解释。请换个简单点的说法，或要一个现成的游戏（例如“做一个贪吃蛇游戏”），或问一个具体的问题。"
 };
 function prepare(b) {
   const lang = ["ar", "en", "fr", "zh"].includes(b.lang) ? b.lang : "ar";
@@ -39,26 +42,15 @@ function prepare(b) {
 async function getJson(url) { try { const r = await fetch(url, { headers: UA }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
 const HELLO = /^(مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين|هلا|سلام|السلام عليكم|صباح الخير|مساء الخير|شكرا|شكراً|hello|hi|hey|thanks|thank you|good (morning|evening)|bonjour|salut|merci|coucou|你好|您好|谢谢)(\s|$|[!.,؟?،])/i;
 const SMALLTALK = /(كيف حالك|كيف الحال|شلونك|اخبارك|أخبارك|how are you|what'?s up|ça va|comment (vas-tu|allez-vous)|你好吗)/i;
-const IDENT = /^(من\s*(انت|أنت|أنتَ|انتي)(?![\u0600-\u06FF])|من\s*هو\s*code|ما\s*(اسمك|إسمك)|ما\s*هو\s*اسمك|ماذا\s*(تستطيع|تفعل|تقدر)|ماذا\s*يمكنك|ما\s*(هي\s*)?(مهامك|وظيفتك)|عرّف\s*بنفسك|عرف\s*بنفسك|who\s*are\s*you|what\s*(is\s*your\s*name|are\s*you|can\s*you\s*do)|your\s*name|qui\s*es-tu|tu\s*es\s*qui|comment\s*t'appelles-tu|que\s*(peux|sais)-tu\s*faire|你是谁|你叫什么|你能做什么)/i;
+const IDENT = /^(من\s*(انت|أنت|أنتَ|انتي)(?![\u0600-\u06FF])|من\s*هو\s*ersoub|ما\s*(اسمك|إسمك)|ما\s*هو\s*اسمك|ماذا\s*(تستطيع|تفعل|تقدر)|ماذا\s*يمكنك|ما\s*(هي\s*)?(مهامك|وظيفتك)|عرّف\s*بنفسك|عرف\s*بنفسك|who\s*are\s*you|what\s*(is\s*your\s*name|are\s*you|can\s*you\s*do)|your\s*name|qui\s*es-tu|tu\s*es\s*qui|comment\s*t'appelles-tu|que\s*(peux|sais)-tu\s*faire|你是谁|你叫什么|你能做什么)/i;
 const WHOAMI = {
-  ar: "أنا **code-ai**، مساعد دراسة عربي طوّرته شركة " + COMPANY + ". 🎓\n\n- أحسب المسائل البسيطة مباشرة، مثل 15+27.\n- أبحث لك عن المواضيع في ويكيبيديا والإنترنت.\n- وعندما يُربط بي نموذج لغوي أشرح الدروس وأساعد في الدراسة بعمق أكبر.\n\nاسألني عن موضوع محدد وسأبدأ.",
-  en: "I'm **code-ai**, a study assistant. 🎓\n\n- I solve simple math instantly, e.g. 15+27.\n- I look topics up on Wikipedia and the web.\n- When a language model is connected, I explain lessons in more depth.\n\nAsk me about a specific topic to begin.",
-  fr: "Je suis **code-ai**, un assistant d'étude. 🎓\n\n- Je résous les calculs simples, par ex. 15+27.\n- Je cherche les sujets sur Wikipédia et le web.\n- Avec un modèle de langage connecté, j'explique les cours plus en profondeur.\n\nPose-moi une question sur un sujet précis.",
-  zh: "我是 **code-ai**，学习助手。🎓\n\n- 简单计算直接得出，如 15+27。\n- 在维基百科和网络上查找话题。\n- 连接语言模型后，可以更深入地讲解课程。\n\n请问一个具体的话题。"
+  ar: "أنا **ersoub**، مساعد دراسة عربي قام بتطويري استوديو " + COMPANY + ". 🎓\n\n- أحسب المسائل البسيطة مباشرة، مثل 15+27.\n- أبحث لك عن المواضيع في ويكيبيديا والإنترنت.\n- وعندما يُربط بي نموذج لغوي أشرح الدروس وأساعد في الدراسة بعمق أكبر.\n\nاسألني عن موضوع محدد وسأبدأ.",
+  en: "I'm **ersoub**, a study assistant developed by the " + COMPANY + " studio. 🎓\n\n- I solve simple math instantly, e.g. 15+27.\n- I look topics up on Wikipedia and the web.\n- When a language model is connected, I explain lessons in more depth.\n\nAsk me about a specific topic to begin.",
+  fr: "Je suis **ersoub**, un assistant d'étude développé par le studio " + COMPANY + ". 🎓\n\n- Je résous les calculs simples, par ex. 15+27.\n- Je cherche les sujets sur Wikipédia et le web.\n- Avec un modèle de langage connecté, j'explique les cours plus en profondeur.\n\nPose-moi une question sur un sujet précis.",
+  zh: "我是 **ersoub**，由 " + COMPANY + " 工作室开发的学习助手。🎓\n\n- 简单计算直接得出，如 15+27。\n- 在维基百科和网络上查找话题。\n- 连接语言模型后，可以更深入地讲解课程。\n\n请问一个具体的话题。"
 };
-const LLM_ON = !!(LLM_URL && LLM_MODEL);
-const GREET_FULL = {
-  ar: "مرحباً بك! 😊 أنا code-ai، مساعدك في الدراسة والإبداع.\nيمكنني مساعدتك في شرح الدروس، وحل المسائل خطوة بخطوة، وكتابة النصوص، وتصميم الصور والشعارات، وحتى صناعة ألعاب بسيطة.\nما المادة أو الموضوع الذي تريد أن نبدأ به اليوم؟",
-  en: "Welcome! 😊 I'm code-ai, your study and creativity assistant.\nI can explain lessons, solve problems step by step, write texts, design images and logos, and even build simple games.\nWhich subject or topic would you like to start with today?",
-  fr: "Bienvenue ! 😊 Je suis code-ai, ton assistant d'étude et de création.\nJe peux expliquer des cours, résoudre des problèmes pas à pas, rédiger des textes, concevoir des images et logos, et même créer de petits jeux.\nPar quelle matière ou quel sujet veux-tu commencer aujourd'hui ?",
-  zh: "欢迎！😊 我是 code-ai，你的学习与创作助手。\n我可以讲解课程、一步步解题、写文章、设计图片和标志，甚至制作简单的小游戏。\n今天你想从哪个科目或话题开始？"
-};
-const WHO_FULL = {
-  ar: `أنا code-ai، مساعد ذكاء اصطناعي يعمل كمعلّم ودود ومساعد إبداعي للطلاب في جميع المواد والمستويات. طوّرته شركة ${COMPANY}.\nيمكنني مساعدتك في:\n• شرح الدروس بطريقة مبسطة خطوة بخطوة\n• حل المسائل وتعليمك طريقة الحل\n• تصميم شعارات وملصقات ورسومات\n• صناعة ألعاب بسيطة\nأنا ذكاء اصطناعي ولست إنساناً، وقد أخطئ أحياناً، لذلك إذا لم أكن متأكداً من شيء سأخبرك بذلك.\nماذا تحب أن نتعلم أو نصنع معاً؟`,
-  en: `I'm code-ai, an AI assistant that works as a friendly tutor and creative helper for students of all subjects and levels. I was developed by ${COMPANY}.\nI can help you with:\n• Explaining lessons simply, step by step\n• Solving problems and teaching you the method\n• Designing logos, posters and drawings\n• Making simple games\nI'm an AI, not a human, and I can make mistakes, so if I'm not sure about something I'll tell you.\nWhat would you like to learn or make together?`,
-  fr: `Je suis code-ai, un assistant d'IA qui fait office de tuteur bienveillant et d'aide créative pour les élèves de toutes matières et de tous niveaux. J'ai été développé par ${COMPANY}.\nJe peux t'aider à :\n• Expliquer les cours simplement, étape par étape\n• Résoudre des problèmes et t'apprendre la méthode\n• Concevoir des logos, affiches et dessins\n• Créer de petits jeux\nJe suis une IA, pas un humain, et je peux me tromper ; si je ne suis pas sûr, je te le dirai.\nQu'aimerais-tu apprendre ou créer ensemble ?`,
-  zh: `我是 code-ai，一个 AI 助手，是面向各科目、各年级学生的友好老师和创意帮手，由 ${COMPANY} 开发。\n我可以帮你：\n• 循序渐进、通俗地讲解课程\n• 解题并教你方法\n• 设计标志、海报和插画\n• 制作简单的小游戏\n我是 AI 而不是人类，也可能出错；不确定时我会告诉你。\n你想一起学习或创作什么？`
-};
+
+
 const HOW = /(كيف\s*(حالك|الحال|حالكم)|شلونك|اخبارك|أخبارك|how\s*are\s*you|how'?s\s*it\s*going|ça\s*va|comment\s*(vas-tu|allez-vous|ça\s*va)|你好吗|你怎么样)/i;
 const HOW_R = {
   ar: "أنا بخير، شكراً لسؤالك! 😊 وبما أنني ذكاء اصطناعي فليس لدي مشاعر مثل البشر، لكنني جاهز تماماً لمساعدتك.\nوأنت، كيف حالك اليوم؟ وهل لديك درس أو واجب أو فكرة تريد أن نعمل عليها معاً؟",
@@ -67,18 +59,18 @@ const HOW_R = {
   zh: "我很好，谢谢你的关心！😊 因为我是 AI，没有像人类那样的情感，但我已经完全准备好帮助你。\n你今天怎么样？有没有想一起完成的功课、作业或想法？"
 };
 const GREET = {
-  ar: "مرحباً بك! 👋 أنا الآن في وضع البحث: اسألني عن موضوع محدد مثل «ما هي الجاذبية؟» وسأبحث لك عنه في ويكيبيديا والإنترنت. وللحساب البسيط اكتب مثل 15+27.",
-  en: "Hello! 👋 I'm in search mode right now: ask me about a specific topic, e.g. “What is gravity?”, and I'll look it up on Wikipedia and the web. For simple math, type something like 15+27.",
-  fr: "Bonjour ! 👋 Je suis en mode recherche : pose-moi une question sur un sujet précis, par ex. « Qu'est-ce que la gravité ? ». Pour un calcul simple, écris par ex. 15+27.",
-  zh: "你好！👋 我现在是搜索模式：请问一个具体的话题，例如“什么是重力？”。简单的计算可以直接输入，如 15+27。"
+  ar: "مرحباً بك! 👋 أنا **ersoub**، قام بتطويري استوديو " + COMPANY + ". كيف أساعدك اليوم؟",
+  en: "Hello! 👋 I'm **ersoub**, developed by the " + COMPANY + " studio. How can I help you today?",
+  fr: "Bonjour ! 👋 Je suis **ersoub**, développé par le studio " + COMPANY + ". Comment puis-je t'aider aujourd'hui ?",
+  zh: "你好！👋 我是 **ersoub**，由 " + COMPANY + " 工作室开发。今天我能帮你什么？"
 };
 const IDENT2 = /(تعرف(ني|نا)\s*(ب)?نفسك|عرف(ني|نا)\s*(ب)?نفسك|قدم\s*نفسك|قدّم\s*نفسك|من\s*(انت|أنت)(?![\u0600-\u06FF])|ما\s*اسمك|introduce\s*yourself|who\s*are\s*you|tell\s*me\s*about\s*yourself|présente-toi|qui\s*es-tu|你是谁|介绍一下你自己)/i;
 function canned(b) {
   const _p = prepare(b), _q = _p.q.trim();
-  if (_q.length <= 80 && IDENT2.test(_q)) return LLM_ON ? WHO_FULL[_p.lang] : WHOAMI[_p.lang];
-  if (_q.length <= 60 && IDENT.test(_q.replace(/[؟?!.،,]/g, " ").trim())) return LLM_ON ? WHO_FULL[_p.lang] : WHOAMI[_p.lang];
+  if (_q.length <= 80 && IDENT2.test(_q)) return WHOAMI[_p.lang];
+  if (_q.length <= 60 && IDENT.test(_q.replace(/[؟?!.،,]/g, " ").trim())) return WHOAMI[_p.lang];
   if (_q.length <= 50 && HOW.test(_q)) return HOW_R[_p.lang];
-  if (_q.length <= 40 && (HELLO.test(_q) || SMALLTALK.test(_q))) return LLM_ON ? GREET_FULL[_p.lang] : GREET[_p.lang];
+  if (_q.length <= 40 && (HELLO.test(_q) || SMALLTALK.test(_q))) return GREET[_p.lang];
   return null;
 }
 // Arabic-friendly normalisation used to check that a search hit really matches the question
@@ -110,11 +102,43 @@ function brief(ex, max = 380) {
   let out = ""; for (const p of parts) { if ((out + p).length > max && out) break; out += p; if (out.length >= 160) break; }
   return out.trim() || ex.slice(0, max);
 }
+// ---- compose: builds a varied, natural answer from a verified extract (templates + slots, no language model) ----
+const OPEN = {
+  ar: { def: ["إليك التعريف: ", "باختصار، ", "بحسب المصادر، ", "الجواب: ", "ببساطة، "], how: ["الجواب باختصار: ", "يمكن تفسير ذلك هكذا: ", "السبب أو الطريقة باختصار: "], gen: ["وجدت لك هذا: ", "إليك ما يلزم: ", "المعلومة المتحقق منها: "] },
+  en: { def: ["In short, ", "Here is the definition: ", "According to the sources, "], how: ["Briefly: ", "Here is how it works: "], gen: ["Here is what I found: ", "Verified answer: "] },
+  fr: { def: ["En bref, ", "Voici la définition : ", "D'après les sources, "], how: ["En résumé : ", "Voici l'explication : "], gen: ["Voici ce que j'ai trouvé : ", "Réponse vérifiée : "] },
+  zh: { def: ["简而言之，", "定义如下：", "根据资料，"], how: ["简要说明：", "原因如下："], gen: ["我找到的信息：", "已核实的答案："] }
+};
+const CLOSE = {
+  ar: ["هل تريد أن أشرح أكثر أو أعطيك مثالاً؟", "إن أحببت فعّل «وضع الدراسة» لشرح أوسع.", "اسألني عن أي جزء لم يتضح لك.", "هل أبسّطها أكثر؟", ""],
+  en: ["Want me to explain more or give an example?", "Ask me about any part that is unclear.", ""],
+  fr: ["Veux-tu plus d'explications ou un exemple ?", "Demande-moi ce qui n'est pas clair.", ""],
+  zh: ["需要我再解释或举个例子吗？", "不清楚的地方可以继续问我。", ""]
+};
+const lastPick = {};
+function pick(arr, key) { let i = Math.floor(Math.random() * arr.length); if (arr.length > 1 && i === lastPick[key]) i = (i + 1) % arr.length; lastPick[key] = i; return arr[i]; }
+function sentences(t) { return (String(t).replace(/\s+/g, " ").match(/[^.؟?!۔。]+[.؟?!۔。]?/g) || [t]).map(x => x.trim()).filter(x => x.length > 8); }
+function compose(query, title, extract, lang, study) {
+  const L2 = OPEN[lang] ? lang : "ar", ss = sentences(extract);
+  if (!ss.length) return brief(extract);
+  const kind = /^(كيف|لماذا|لم\b|how|why|pourquoi|comment|为什么|怎么)/i.test(query) ? "how" : /^(ما|من|ماذا|what|who|qu['’]est|qui|什么|谁)/i.test(query) ? "def" : "gen";
+  const first = ss[0].length > 280 ? brief(ss[0], 280) : ss[0];
+  let body = first;
+  const more = []; let len = first.length;
+  for (let i = 1; i < ss.length && more.length < (study ? 4 : 2); i++) { if (len + ss[i].length > (study ? 900 : 520)) break; more.push(ss[i]); len += ss[i].length; }
+  let out = pick(OPEN[L2][kind], "o" + L2 + kind) + body;
+  if (more.length) {
+    if (study) out += "\n\n" + (L2 === "ar" ? "نقاط للمراجعة:" : L2 === "fr" ? "À retenir :" : L2 === "zh" ? "复习要点：" : "Key points:") + "\n" + more.map(x => "• " + x).join("\n");
+    else out += " " + more.join(" ");
+  }
+  const c = pick(CLOSE[L2], "c" + L2); if (c) out += "\n\n" + c;
+  return out;
+}
 // returns { text, learn, silent, meta } — text is the short, verified answer the mini brain says as its own
 async function answerFull(b) {
   const agent = String(b.agent || "tutor");
   if (agent !== "tutor") return { text: agent === "test" ? "ok" : "n/a" };
-  const { lang, query } = prepare(b);
+  const { lang, query, q: rawQ } = prepare(b);
   { const c = canned(b); if (c) return { text: c, silent: true }; }
   const [s, d] = await Promise.all([
     getJson(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&utf8=1&srsearch=${encodeURIComponent(query)}`),
@@ -131,27 +155,13 @@ async function answerFull(b) {
     const second = ddg ? agrees(ex.slice(0, 400), ddg) : false;
     if (!fit && !second) continue;                                  // not verified -> never shown
     const u = w.content_urls && w.content_urls.desktop && w.content_urls.desktop.page;
-    return { text: brief(ex), learn: true, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
+    return { text: compose(rawQ, w.title || hit.title, ex, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
   }
   if (ddg && titleFits(query, d.Heading || "") && relevant(query, (d.Heading || "") + " " + ddg.slice(0, 200)))
-    return { text: brief(ddg), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
+    return { text: compose(rawQ, d.Heading || "", ddg, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
   return { text: NONE[lang], silent: true };
 }
 async function answer(b) { return (await answerFull(b)).text; }
-async function llm(b) {
-  if (!LLM_URL || !LLM_MODEL) return null;
-  const msgs = (Array.isArray(b.messages) ? b.messages : []).filter(m => m && typeof m.content === "string" && (m.role === "user" || m.role === "assistant")).slice(-24)
-    .map(m => ({ role: m.role, content: m.content.slice(0, 60000) }));
-  if (!msgs.length) return null;
-  try {
-    const h = { "Content-Type": "application/json" }; if (LLM_KEY) h.Authorization = "Bearer " + LLM_KEY;
-    const r = await fetch(LLM_URL, { method: "POST", headers: h, body: JSON.stringify({ model: LLM_MODEL, messages: msgs, stream: false, temperature: 0.5 }), signal: AbortSignal.timeout(80000) });
-    if (!r.ok) return null;
-    const j = await r.json();
-    const t = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-    return typeof t === "string" && t.trim() ? t.trim() : null;
-  } catch (e) { return null; }
-}
 
 // ================= local generators (no language model needed) =================
 const COLORS = [
@@ -203,7 +213,7 @@ function localImage(q, lang) {
 <circle cx="${W * 0.88}" cy="${H * 0.1}" r="${W * 0.28}" fill="${acc}" opacity=".10"/><circle cx="${W * 0.08}" cy="${H * 0.95}" r="${W * 0.34}" fill="${acc}" opacity=".08"/>
 <g filter="url(#sh)">${shapeSvg(kind, cx, cy, s, acc)}</g>
 ${text ? `<text x="${cx}" y="${poster ? 470 : 330}" text-anchor="middle" font-family="Tahoma,Arial,sans-serif" font-size="${fs}" font-weight="700" fill="${acc}">${xmlEsc(text)}</text>` : ""}
-${poster && !text ? `<text x="${cx}" y="480" text-anchor="middle" font-family="Tahoma,Arial,sans-serif" font-size="34" font-weight="700" fill="${acc}">code-ai</text>` : ""}
+${poster && !text ? `<text x="${cx}" y="480" text-anchor="middle" font-family="Tahoma,Arial,sans-serif" font-size="34" font-weight="700" fill="${acc}">ersoub</text>` : ""}
 </svg>`;
   const cap = { ar: "تفضّل التصميم، يمكنك تحميله بصيغة SVG أو PNG. جرّب تغيير اللون أو الشكل أو الاسم، مثل: «شعار أحمر نجمة باسم رُمح».", en: "Here is your design — download it as SVG or PNG. Try another colour, shape or name, e.g. “a red star logo named Rumh”.", fr: "Voici ton design, téléchargeable en SVG ou PNG. Essaie une autre couleur, forme ou nom, ex. « logo étoile rouge nommé Rumh ».", zh: "这是你的设计，可下载为 SVG 或 PNG。可以换颜色、形状或名字，例如“红色星星标志，名叫 Rumh”。" }[lang];
   return cap + "\n\n```svg\n" + svg + "\n```";
@@ -277,15 +287,13 @@ async function replyFull(b) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
   { const c = canned(b); if (c) return { text: c, silent: true }; }  // greetings / "who are you": instant
-  { const m = String(b.mode || ""); if (m !== "image" && m !== "code") { const pq = prepare(b).q; const r = pq.length <= 120 && qaFind(pq); if (r) return { text: r, silent: true }; } }
-  if (!LLM_ON) {                                   // built-in generators (no language model needed)
-    const p = prepare(b), mode = String(b.mode || "");
-    if (mode === "image" || (p.q.length <= 120 && IMG_INTENT.test(p.q))) return { text: localImage(p.q, p.lang), silent: true };
-    if (mode === "code" || (p.q.length <= 120 && GAME_INTENT.test(p.q) && /^(اصنع|اعمل|أنشئ|انشئ|اريد|أريد|اعطني|أعطني|صمم|make|create|build|fais|crée|cree|做|写)/i.test(p.q))) return localGame(p.q, p.lang);
-  }
-  const t = await llm(b);               // 1) your own open model (only if you configured one)
-  if (t) return { text: t };
-  return answerFull(b);                 // 2) search agents: Wikipedia, then the web
+  const p = prepare(b), mode = String(b.mode || "");
+  if (mode === "image" || (p.q.length <= 120 && IMG_INTENT.test(p.q))) return { text: localImage(p.q, p.lang), silent: true };
+  const asksToCreateGame = p.q.length <= 160 && GAME_INTENT.test(p.q) && /^(اصنع|اعمل|أنشئ|انشئ|اريد|أريد|اعطني|أعطني|صمم|make|create|build|fais|crée|cree|做|写)/i.test(p.q);
+  if (asksToCreateGame) return localGame(p.q, p.lang);
+  if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
+  if (mode !== "image") { const r = p.q.length <= 120 && qaFind(p.q); if (r) return { text: r, silent: true }; }
+  return answerFull(b);                 // search + verification
 }
 async function reply(b) { return (await replyFull(b)).text; }
 const hits = new Map();
@@ -305,7 +313,13 @@ const server = http.createServer((req, res) => {
     return fs.readFile(path.join(__dirname, f), (e, d) => { if (e) { res.writeHead(404); return res.end(); } res.writeHead(200, { "Content-Type": f.endsWith("svg") ? "image/svg+xml" : "image/png", "Cache-Control": "public, max-age=86400" }); res.end(d); });
   }
   if (req.method === "GET" && url === "/google6cc46c5302f33d8a.html") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }); return res.end("google-site-verification: google6cc46c5302f33d8a.html"); }
-  if (req.method === "GET" && url === "/health") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify({ ok: true, llm: !!(LLM_URL && LLM_MODEL) })); }
+  if (req.method === "GET" && (url === "/robots.txt" || url === "/sitemap.xml")) {
+    const base = process.env.SITE_URL || ("https://" + String(req.headers.host || "ersoub-ai-app.onrender.com"));
+    if (url === "/robots.txt") { res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" }); return res.end("User-agent: *\nAllow: /\nDisallow: /api\nSitemap: " + base + "/sitemap.xml\n"); }
+    res.writeHead(200, { "Content-Type": "application/xml; charset=utf-8" });
+    return res.end('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>' + base + '/</loc></url></urlset>');
+  }
+  if (req.method === "GET" && url === "/health") { res.writeHead(200, { ...CORS, "Content-Type": "application/json" }); return res.end(JSON.stringify({ ok: true, qa: QA.length, focus: ["ai-ml", "software-engineering", "game-development", "systems-architecture", "scientific-research", "writing-translation", "data-analysis"] })); }
   if (req.method === "GET" && (url === "/" || url === "/index.html")) {
     fs.readFile(PAGE, (e, d) => { if (e) { res.writeHead(404); return res.end("index.html missing"); } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(d); });
     return;
@@ -322,5 +336,5 @@ const server = http.createServer((req, res) => {
     res.end(JSON.stringify(out));
   });
 });
-if (require.main === module) server.listen(PORT, () => console.log("code-ai on http://localhost:" + PORT + (LLM_URL ? "  (model: " + LLM_MODEL + ")" : "  (search mode: Wikipedia + web)")));
+if (require.main === module) server.listen(PORT, () => console.log("ersoub on http://localhost:" + PORT + "  (search mode: Wikipedia + web)"));
 module.exports = { reply, replyFull, answer, answerFull, prepare, server };
