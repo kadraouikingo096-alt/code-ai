@@ -219,6 +219,9 @@ html[dir="ltr"] .layout{flex-direction:row-reverse}
 #authBox input{width:100%;box-sizing:border-box;margin-bottom:10px;padding:12px;border-radius:12px;border:1px solid var(--border);background:#000;color:#fff;font-size:1rem;font-family:inherit}
 #authBox .go{background:#fff;color:#000;border:0;font-weight:600}
 #authBox .lnk{border:0;background:none;opacity:.8;margin-top:6px;font-size:.85rem}
+#acct .who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#acct .av{width:38px;height:38px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.05rem;flex:none}
+#acct .nm{font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #authMsg{font-size:.85rem;min-height:1.2em;margin:4px 0 8px}
 </style>
 </head>
@@ -833,29 +836,31 @@ let sampleDone;const sampleReady=new Promise(r=>{sampleDone=r});
 })();
 </script>
 <script>(function(){var t=document.getElementById("input");if(!t)return;function f(){t.style.height="auto";t.style.height=Math.min(t.scrollHeight,180)+"px"}t.addEventListener("input",f);new MutationObserver(f).observe(t,{attributes:true,attributeFilter:["value"]});document.getElementById("form").addEventListener("submit",function(){setTimeout(f,0)});setInterval(function(){if(!t.value&&t.style.height!=="")t.style.height=""},400)})();</script>
-<div id="authBg"><div id="authBox"><h3 id="aTitle"></h3><input id="aEm" type="email" autocomplete="email" dir="ltr"><input id="aPw" type="password" autocomplete="current-password" dir="ltr"><div id="authMsg"></div><div id="aBtns" style="display:flex;flex-direction:column;gap:6px"><button type="button" class="go" id="aGo"></button><button type="button" class="lnk" id="aSw"></button><button type="button" class="lnk" id="aX"></button></div></div></div>
+<div id="authBg"><div id="authBox"><h3 id="aTitle"></h3><input id="aNm" type="text" maxlength="30" autocomplete="nickname" style="display:none"><input id="aEm" type="email" autocomplete="email" dir="ltr"><input id="aPw" type="password" autocomplete="current-password" dir="ltr"><div id="authMsg"></div><div id="aBtns" style="display:flex;flex-direction:column;gap:6px"><button type="button" class="go" id="aGo"></button><button type="button" class="lnk" id="aSw"></button><button type="button" class="lnk" id="aX"></button></div></div></div>
 <script id="authjs">
 (function(){
 var TX={ar:{in:"تسجيل الدخول",up:"إنشاء حساب",out:"تسجيل الخروج",em:"البريد الإلكتروني",pw:"كلمة المرور (6 أحرف فأكثر)",to_up:"ليس لديك حساب؟ أنشئ حساباً",to_in:"لديك حساب؟ سجّل الدخول",cl:"إغلاق",bad:"تعذّر الأمر، تحقق من البيانات.",chk:"تم إنشاء الحساب. افتح بريدك واضغط رابط التأكيد ثم سجّل الدخول.",wait:"..."},
 en:{in:"Sign in",up:"Create account",out:"Sign out",em:"Email",pw:"Password (6+ characters)",to_up:"No account? Create one",to_in:"Have an account? Sign in",cl:"Close",bad:"Failed, check your details.",chk:"Account created. Open your email, click the confirmation link, then sign in.",wait:"..."},
 fr:{in:"Se connecter",up:"Créer un compte",out:"Se déconnecter",em:"E-mail",pw:"Mot de passe (6+ caractères)",to_up:"Pas de compte ? Créer",to_in:"Déjà un compte ? Connexion",cl:"Fermer",bad:"Échec, vérifie les infos.",chk:"Compte créé. Confirme via ton e-mail puis connecte-toi.",wait:"..."},
 zh:{in:"登录",up:"创建账号",out:"退出登录",em:"邮箱",pw:"密码（至少6位）",to_up:"没有账号？注册",to_in:"已有账号？登录",cl:"关闭",bad:"失败，请检查信息。",chk:"账号已创建，请先在邮箱确认后再登录。",wait:"..."}};
+TX.ar.nm="الاسم أو اسم مستعار";TX.en.nm="Name or nickname";TX.fr.nm="Nom ou pseudo";TX.zh.nm="姓名或昵称";
 var CFG=null,mode="in",KEY="codeai-auth";
 function tx(){try{return TX[localStorage.getItem("codeai-lang")]||TX[document.documentElement.lang]||TX.ar}catch(e){return TX.ar}}
 function sess(){try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){return null}}
 function $(i){return document.getElementById(i)}
 function draw(){var t=tx(),a=$("acct");if(!CFG||!a)return;a.className="on";var s=sess();
- a.innerHTML=s&&s.email?'<div class="em"></div><button type="button" id="aOut"></button>':'<button type="button" id="aIn"></button>';
- if(s&&s.email){a.firstChild.textContent=s.email;$("aOut").textContent=t.out;$("aOut").onclick=out}else{$("aIn").textContent=t.in+" / "+t.up;$("aIn").onclick=function(){open("in")}}}
-function open(m){mode=m;var t=tx();$("aTitle").textContent=mode==="in"?t.in:t.up;$("aEm").placeholder=t.em;$("aPw").placeholder=t.pw;$("aGo").textContent=mode==="in"?t.in:t.up;$("aSw").textContent=mode==="in"?t.to_up:t.to_in;$("aX").textContent=t.cl;$("authMsg").textContent="";$("authBg").className="on"}
+ var nm=s&&s.email?(s.name||s.email.split("@")[0]):"";
+ a.innerHTML=s&&s.email?'<div class="who"><span class="av"></span><span class="nm"></span></div><button type="button" id="aOut"></button>':'<button type="button" id="aIn"></button>';
+ if(s&&s.email){a.querySelector(".av").textContent=(Array.from(nm)[0]||"?").toUpperCase();a.querySelector(".nm").textContent=nm;$("aOut").textContent=t.out;$("aOut").onclick=out}else{$("aIn").textContent=t.in+" / "+t.up;$("aIn").onclick=function(){open("in")}}}
+function open(m){mode=m;var t=tx();$("aTitle").textContent=mode==="in"?t.in:t.up;$("aEm").placeholder=t.em;$("aNm").placeholder=t.nm;$("aNm").style.display=mode==="up"?"block":"none";$("aPw").placeholder=t.pw;$("aGo").textContent=mode==="in"?t.in:t.up;$("aSw").textContent=mode==="in"?t.to_up:t.to_in;$("aX").textContent=t.cl;$("authMsg").textContent="";$("authBg").className="on"}
 function close(){$("authBg").className=""}
 function call(path,body,tok){return fetch(CFG.url+"/auth/v1/"+path,{method:"POST",headers:{"apikey":CFG.key,"Content-Type":"application/json","Authorization":"Bearer "+(tok||CFG.key)},body:JSON.stringify(body||{})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})})}
 function go(){var t=tx(),em=$("aEm").value.trim(),pw=$("aPw").value;if(!em||pw.length<6){$("authMsg").textContent=t.bad;return}
  $("authMsg").textContent=t.wait;
- if(mode==="up"){call("signup",{email:em,password:pw}).then(function(r){if(!r.ok){$("authMsg").textContent=(r.j&&(r.j.msg||r.j.error_description))||t.bad;return}
+ if(mode==="up"){call("signup",{email:em,password:pw,data:{name:$("aNm").value.trim()}}).then(function(r){if(!r.ok){$("authMsg").textContent=(r.j&&(r.j.msg||r.j.error_description))||t.bad;return}
    if(r.j&&r.j.access_token){save(r.j)}else{$("authMsg").textContent=t.chk}}).catch(function(){$("authMsg").textContent=t.bad})}
  else{call("token?grant_type=password",{email:em,password:pw}).then(function(r){if(!r.ok||!r.j.access_token){$("authMsg").textContent=(r.j&&(r.j.msg||r.j.error_description))||t.bad;return}save(r.j)}).catch(function(){$("authMsg").textContent=t.bad})}}
-function save(j){try{localStorage.setItem(KEY,JSON.stringify({email:(j.user&&j.user.email)||$("aEm").value.trim(),token:j.access_token,refresh:j.refresh_token}))}catch(e){}close();draw()}
+function save(j){try{localStorage.setItem(KEY,JSON.stringify({name:((j.user&&j.user.user_metadata&&j.user.user_metadata.name)||$("aNm").value.trim()||""),email:(j.user&&j.user.email)||$("aEm").value.trim(),token:j.access_token,refresh:j.refresh_token}))}catch(e){}close();draw()}
 function out(){var s=sess();try{localStorage.removeItem(KEY)}catch(e){}if(s&&s.token)call("logout",{},s.token).catch(function(){});draw()}
 function init(){fetch("/config").then(function(r){return r.json()}).then(function(c){if(!c||!c.url||!c.key)return;CFG=c;
  var side=$("side");side.appendChild($("acct"));
