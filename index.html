@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
-<meta name="description" content="ersoub مساعد عربي للدراسة والإبداع: يشرح الدروس، ويكتب الأكواد، ويصنع الألعاب والشعارات، ويتحقق من المعلومات.">
+<meta name="description" content="ersoub is an AI assistant for learning, creativity, programming, and productivity.">
 <meta name="theme-color" content="#000000">
 <meta property="og:site_name" content="ersoub">
 <meta property="og:type" content="website">
-<meta property="og:title" content="ersoub - مساعد الدراسة والإبداع">
-<meta property="og:description" content="مساعد عربي للدراسة والبرمجة وتصميم الصور، بإجابات متحقق منها.">
+<meta property="og:title" content="ersoub - Learning and Creativity Assistant">
+<meta property="og:description" content="An AI assistant for learning, programming, image creation, and verified answers.">
 <meta property="og:image" content="/favicon.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"ersoub","alternateName":["ersoub AI","ersoub-ai"],"url":"https://ersoub-ai-app.onrender.com/"}</script>
 
@@ -16,7 +16,8 @@
 <link rel="apple-touch-icon" href="/favicon.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ersoub - مساعد الدراسة والإبداع</title>
+<script>try{localStorage.setItem("codeai-lang","en")}catch(e){}</script>
+<title>ersoub - Learning and Creativity Assistant</title>
 <style>
 :root{--bg:#fff;--card:#fff;--text:#000;--muted:#555;--brand:#000;--brand-text:#fff;--user:#ececec;--border:#ccc;--code:#000;--code-text:#fff;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -204,6 +205,12 @@ html[dir="ltr"] .layout{flex-direction:row-reverse}
 @media (max-width:720px){
   html[dir="rtl"] #side,html[dir="ltr"] #side{right:0;left:auto}
 }
+#plBox .plugin-toggle{width:100%;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;border:0;padding:10px 12px;border-radius:10px;cursor:pointer}
+#plBox .plugin-toggle .pn{flex:1;font-weight:700}
+#plBox .plugin-arrow{font-size:1.1rem;font-weight:700;color:var(--muted)}
+#plBox .plugin-toggle:hover{background:var(--user)}
+#plBox .pd{padding:2px 12px 14px;color:var(--muted);line-height:1.6}
+#plBox .pd[hidden]{display:none!important}
 </style>
 <script>/*wake*/try{fetch("/health",{cache:"no-store"}).catch(function(){})}catch(e){}</script>
 <style id="authcss">
@@ -224,6 +231,97 @@ html[dir="ltr"] .layout{flex-direction:row-reverse}
 #acct .nm{font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #authMsg{font-size:.85rem;min-height:1.2em;margin:4px 0 8px}
 </style>
+<style id="plugcss">
+#plBg{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:98;padding:16px}
+#plBg.on{display:flex}
+#plBox{background:#141414;border:1px solid var(--border);border-radius:18px;padding:20px;width:100%;max-width:520px;max-height:85vh;overflow:auto;color:var(--text)}
+#plBox .ph{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#plBox h3{margin:0;font-size:1.15rem}
+#plBox .px{border:0;background:none;color:var(--text);font-size:1.4rem;cursor:pointer;padding:0 6px}
+#plBox .pc{border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px;background:#0d0d0d}
+#plBox .pt{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#plBox .pn{font-weight:600;font-size:1rem}
+#plBox .pb{margin-inline-start:auto;font-size:.75rem;padding:3px 10px;border-radius:999px;border:1px solid var(--border);opacity:.85;white-space:nowrap}
+#plBox .pd{font-size:.88rem;line-height:1.7;opacity:.8}
+</style>
+
+<style id="button-refresh">
+/* Refined, consistent controls */
+:root{--control-radius:14px}
+button,select{font-family:inherit}
+button{font-weight:600;letter-spacing:.01em}
+header .pill,#studyBtn,#codeBtn{
+  min-height:40px;padding:8px 15px;border:1px solid #343434;
+  border-radius:13px;background:#151515;color:#e8e8e8;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 2px 8px rgba(0,0,0,.18)
+}
+header .pill:hover,#studyBtn:hover,#codeBtn:hover{
+  background:#242424;border-color:#666;transform:translateY(-1px)
+}
+#studyBtn,#codeBtn{min-width:116px}
+#studyBtn svg,#codeBtn svg{flex:none;opacity:.9}
+#studyBtn.on,#codeBtn.on{
+  background:#f3f3f3;color:#090909;border-color:#f3f3f3;
+  box-shadow:0 3px 12px rgba(255,255,255,.12)
+}
+.srow{gap:10px;margin-top:12px}
+.sacts{gap:7px;padding:12px}
+.sact{
+  min-height:46px;border:1px solid transparent;border-radius:14px;
+  padding:10px 13px;font-weight:600;transition:all .18s ease
+}
+.sact svg{width:19px;height:19px;flex:none;opacity:.9}
+.sact:hover:not(:disabled){background:#242424;border-color:#393939;transform:translateX(-2px)}
+.sact.on{background:#f2f2f2;color:#090909;border-color:#f2f2f2}
+#langBtn{display:none!important;border-radius:999px}
+#langMenu{display:none!important}
+#new{background:#f2f2f2;color:#090909;border-color:#f2f2f2}
+#histBtn{width:40px;height:40px;padding:0;border-radius:12px}
+.brow .tool{
+  width:40px;height:40px;border:1px solid transparent;border-radius:13px;
+  background:transparent;color:#bcbcbc
+}
+.brow .tool:hover:not(:disabled){background:#292929;color:#fff;border-color:#444}
+.brow .tool.plus{border-color:#3a3a3a;background:#191919;color:#eee}
+.brow .round{
+  width:42px;height:42px;border-radius:14px;background:#f1f1f1!important;
+  color:#080808!important;border:0!important;box-shadow:0 3px 12px rgba(0,0,0,.3)
+}
+.brow .round:hover:not(:disabled){background:#fff!important;transform:translateY(-2px)}
+#mic.on{background:#454545!important;color:#fff!important;animation:pulse 1.3s ease-out infinite}
+.chips button{border-radius:14px}
+#list li{margin:3px 0}
+#list .ti{border-radius:10px}
+#list .x{border-radius:9px}
+#authBox button,#acct button{border-radius:12px;min-height:42px}
+@media(max-width:720px){
+  .srow{gap:8px}
+  #studyBtn,#codeBtn{min-width:0;flex:1}
+  header .pill{min-height:38px}
+}
+@media(prefers-reduced-motion:reduce){
+  button{transition:none!important}
+}
+</style>
+
+
+<style id="persistent-sidebar-final">
+/* Keep the right sidebar visible automatically on every screen size. */
+.layout{flex-direction:row-reverse!important}
+#side{display:flex!important;position:relative!important;inset:auto!important;flex:0 0 260px!important;width:260px!important;max-width:none!important;height:auto!important;box-shadow:none!important;z-index:1!important}
+/* Remove the three-line menu button; the sidebar is already visible. */
+#histBtn{display:none!important}
+#histClose{display:none!important}
+@media(max-width:720px){
+  #side{flex:0 0 190px!important;width:190px!important;max-width:190px!important;padding-top:0!important}
+  .layout{min-width:0}
+  .col{min-width:0}
+  #chat{padding:10px 8px}
+  header{padding:8px}
+}
+</style>
+
 </head>
 <body>
 <div class="layout">
@@ -272,13 +370,13 @@ const chat=$("chat"),input=$("input"),sendBtn=$("send"),mic=$("mic"),levelEl=$("
 const LEVEL_EN=["Primary school","Middle school","High school","University","Postgraduate"];
 const SUBJ_EN=["Mathematics","Physics","Chemistry","Biology","Arabic language","English language","French language","History","Geography","Islamic studies","Philosophy","Economics","Programming","Computer science"];
 const L={
-ar:{name:"العربية",dir:"rtl",bcp:"ar-SA",dic:"ar",title:"ersoub | مساعدك الدراسي",ph:"كيف يمكنني مساعدتك اليوم؟",nw:"محادثة جديدة",wh:"ماذا تريد أن أفعل اليوم؟",wp:"مساعدك لكل المواد ولكل المستويات الدراسية، ويصمم الصور والألعاب أيضاً.<br>اختر مستواك ومادتك من الأعلى ثم اسأل.",
+ar:{name:"العربية",dir:"rtl",bcp:"ar-SA",dic:"ar",title:"ersoub | مساعدك الدراسي",ph:"كيف يمكنني مساعدتك اليوم؟",nw:"ابدأ محادثة",wh:"مرحبا بك",wp:"مساعدك لكل المواد ولكل المستويات الدراسية، ويصمم الصور والألعاب أيضاً.<br>اختر مستواك ومادتك من الأعلى ثم اسأل.",
 sg:["اشرح لي المعادلات من الدرجة الثانية","لخّص لي أسباب الحرب العالمية الأولى","صمّم لي شعاراً بسيطاً لمتجر قهوة","اصنع لي لعبة الثعبان"],
 lv:["ابتدائي","متوسط","ثانوي","جامعي","دراسات عليا"],all:"كل المواد",sb:["الرياضيات","الفيزياء","الكيمياء","الأحياء","اللغة العربية","اللغة الإنجليزية","اللغة الفرنسية","التاريخ","الجغرافيا","العلوم الإسلامية","الفلسفة","الاقتصاد","البرمجة","الإعلام الآلي"],
 unit:"ث",think:"يفكّر…",took:"فكّر لمدة {s} ثانية",ver:"الإصدار 0.0.1 — الحالي ✓",mic:"محادثة صوتية",send:"إرسال",hist:"المحادثات",noChats:"لا توجد محادثات محفوظة بعد",del:"حذف",att:"إرفاق ملفات",play:"▶ تشغيل",stop:"■ إيقاف",code:"الكود",
 noImg:"إرسال الصور غير متاح هنا، أُرسل النص فقط.",noType:"نوع الملف غير مدعوم (الصور والملفات النصية فقط).",micDenied:"المتصفح يمنع الميكروفون. اضغط على أيقونة القفل 🔒 بجانب عنوان الصفحة ← الميكروفون ← سماح، ثم أعد تحميل الصفحة وجرّب من جديد.",micNo:"الإملاء الصوتي غير متاح هنا. استخدم ميكروفون لوحة المفاتيح أو جرّب Chrome على الحاسوب.",micRetry:"اضغط على الميكروفون مرة أخرى.",
 errRate:"الطلبات كثيرة الآن، انتظر قليلاً ثم أعد المحاولة.",errDeny:"لم تتم الموافقة على استخدام الذكاء الاصطناعي.",errGen:"حدث خطأ، حاول مرة أخرى.",br:"العقل الصغير",brTip:"العقل الصغير الذي دربته: يجيب فوراً عن الحساب البسيط وبعض المعلومات، ويُصحَّح تلقائياً",brBadge:"جواب العقل الصغير",brOk:"✅ جواب صحيح",brBad:"❌ أخطأ العقل الصغير هذه المرة، والجواب الصحيح: {a}",needAI:"يحتاج هذا التطبيق أن يُفتح داخل claude.ai ليعمل الذكاء الاصطناعي."},
-en:{name:"English",dir:"ltr",bcp:"en-US",dic:"en",title:"ersoub | Your study assistant",ph:"How can I help you today?",nw:"New chat",wh:"What shall we learn today?",wp:"Your helper for every subject and study level. It also designs images and games.<br>Pick your level and subject above, then ask.",
+en:{name:"English",dir:"ltr",bcp:"en-US",dic:"en",title:"ersoub | Your study assistant",ph:"How can I help you today?",nw:"Start a chat",wh:"What shall we learn today?",wp:"Your helper for every subject and study level. It also designs images and games.<br>Pick your level and subject above, then ask.",
 sg:["Explain quadratic equations to me","Summarize the causes of World War I","Design a simple logo for a coffee shop","Make me a snake game"],
 lv:["Primary","Middle school","High school","University","Postgraduate"],all:"All subjects",sb:["Mathematics","Physics","Chemistry","Biology","Arabic","English","French","History","Geography","Islamic studies","Philosophy","Economics","Programming","Computer science"],
 unit:"s",think:"Thinking…",took:"Thought for {s} seconds",ver:"Version 0.0.1 — current ✓",mic:"Voice chat",send:"Send",hist:"Chats",noChats:"No saved chats yet",del:"Delete",att:"Attach files",play:"▶ Play",stop:"■ Stop",code:"Code",
@@ -290,7 +388,7 @@ lv:["Primaire","Collège","Lycée","Université","Master / Doctorat"],all:"Toute
 unit:"s",think:"Réflexion…",took:"A réfléchi pendant {s} secondes",ver:"Version 0.0.1 — actuelle ✓",mic:"Conversation vocale",send:"Envoyer",hist:"Conversations",noChats:"Aucune conversation enregistrée",del:"Supprimer",att:"Joindre des fichiers",play:"▶ Lancer",stop:"■ Arrêter",code:"Code",
 noImg:"L’envoi d’images n’est pas disponible ici ; seul le texte a été envoyé.",noType:"Type de fichier non pris en charge (images et fichiers texte seulement).",micDenied:"Le navigateur bloque le micro. Touche le cadenas 🔒 près de l’adresse → Micro → Autoriser, puis recharge la page et réessaie.",micNo:"La dictée vocale n’est pas disponible ici. Utilise le micro de ton clavier ou essaie Chrome sur ordinateur.",micRetry:"Appuie de nouveau sur le micro.",
 errRate:"Trop de demandes, patiente un instant puis réessaie.",errDeny:"L’utilisation de l’IA n’a pas été approuvée.",errGen:"Une erreur s’est produite, réessaie.",br:"Mini-cerveau",brTip:"Le petit cerveau que tu as entraîné : répond vite au calcul simple et à quelques faits, avec vérification automatique",brBadge:"Réponse du mini-cerveau",brOk:"✅ Correct",brBad:"❌ Le mini-cerveau s’est trompé. Bonne réponse : {a}",needAI:"Ouvre cette application dans claude.ai pour que l’IA fonctionne."},
-zh:{name:"中文",dir:"ltr",bcp:"zh-CN",dic:"zh",title:"ersoub | 你的学习助手",ph:"今天我能帮你什么？",nw:"新对话",wh:"今天学点什么？",wp:"适合所有学科、所有学习阶段的助手，还能设计图片和游戏。<br>先在上方选择年级和科目，然后提问。",
+zh:{name:"中文",dir:"ltr",bcp:"zh-CN",dic:"zh",title:"ersoub | 你的学习助手",ph:"今天我能帮你什么？",nw:"开始新对话",wh:"今天学点什么？",wp:"适合所有学科、所有学习阶段的助手，还能设计图片和游戏。<br>先在上方选择年级和科目，然后提问。",
 sg:["给我讲讲一元二次方程","总结第一次世界大战的原因","为咖啡店设计一个简单的标志","给我做一个贪吃蛇游戏"],
 lv:["小学","初中","高中","大学","研究生"],all:"所有科目",sb:["数学","物理","化学","生物","阿拉伯语","英语","法语","历史","地理","伊斯兰学","哲学","经济学","编程","计算机科学"],
 unit:"秒",think:"思考中…",took:"思考了 {s} 秒",ver:"版本 0.0.1 — 当前 ✓",mic:"语音对话",send:"发送",hist:"对话记录",noChats:"还没有保存的对话",del:"删除",att:"添加文件",play:"▶ 运行",stop:"■ 停止",code:"代码",
@@ -299,11 +397,11 @@ errRate:"请求太多，请稍等再试。",errDeny:"未批准使用 AI。",errG
 const GEAR=(s,c)=>'<svg viewBox="0 0 24 24" width="'+s+'" height="'+s+'" aria-hidden="true"><g fill="'+c+'"><circle cx="12" cy="12" r="7"/><rect x="10.5" y="1.5" width="3" height="21" rx="1"/><rect x="10.5" y="1.5" width="3" height="21" rx="1" transform="rotate(45 12 12)"/><rect x="10.5" y="1.5" width="3" height="21" rx="1" transform="rotate(90 12 12)"/><rect x="10.5" y="1.5" width="3" height="21" rx="1" transform="rotate(135 12 12)"/></g><circle cx="12" cy="12" r="3" style="fill:var(--hole,#000)"/></svg>';
 $("logo").innerHTML=GEAR(22,"#fff");
 var studyOn=false;try{studyOn=localStorage.getItem("codeai-study")==="1"}catch(e){}
-var STUDY={ar:{n:"وضع الدراسة",on:"وضع الدراسة مفعّل: شرح أعمق وتمارين وتلخيص",off:"تم إيقاف وضع الدراسة"},en:{n:"Study mode",on:"Study mode on: deeper explanations, practice and summaries",off:"Study mode off"},fr:{n:"Mode étude",on:"Mode étude activé : explications, exercices et résumés",off:"Mode étude désactivé"},zh:{n:"学习模式",on:"学习模式已开启：更深入的讲解、练习和总结",off:"学习模式已关闭"}};
+var STUDY={ar:{n:"التعلّم",on:"وضع الدراسة مفعّل: شرح أعمق وتمارين وتلخيص",off:"تم إيقاف وضع الدراسة"},en:{n:"Learn",on:"Study mode on: deeper explanations, practice and summaries",off:"Study mode off"},fr:{n:"Apprendre",on:"Mode étude activé : explications, exercices et résumés",off:"Mode étude désactivé"},zh:{n:"学习",on:"学习模式已开启：更深入的讲解、练习和总结",off:"学习模式已关闭"}};
 var STUDYP="\nSTUDY MODE (ON): act as a focused study coach, more specialised and rigorous than usual. Structure answers for learning: (1) a clear short explanation of the core idea, (2) the key points or formulas as a brief list, (3) one fully worked example, (4) two or three practice questions of increasing difficulty WITHOUT answers, and offer to check the student's answers. Link to the curriculum of the student's level and subject, point out common mistakes and give one memory tip. If the student sends a practice answer, grade it kindly and explain errors. If the request is not about studying, help briefly then steer back to learning.";
 var codeOn=false,imgNext=false,reqMode="";try{codeOn=localStorage.getItem("codeai-code")==="1"}catch(e){}
 if(codeOn&&studyOn){studyOn=false}
-var MODES={ar:{code:"وضع البرمجة",img:"إنشاء صورة",nw:"محادثة جديدة",codeOn:"وضع البرمجة مفعّل: صناعة الألعاب والأكواد",codeOff:"تم إيقاف وضع البرمجة",imgHint:"اكتب وصف الصورة ثم أرسل",imgPre:"ارسم لي شعاراً: "},en:{code:"Code mode",img:"Create image",nw:"New chat",codeOn:"Code mode on: games and programming",codeOff:"Code mode off",imgHint:"Describe the image, then send",imgPre:"Draw me a logo: "},fr:{code:"Mode code",img:"Créer une image",nw:"Nouvelle discussion",codeOn:"Mode code activé : jeux et programmation",codeOff:"Mode code désactivé",imgHint:"Décris l’image puis envoie",imgPre:"Dessine-moi un logo : "},zh:{code:"编程模式",img:"生成图片",nw:"新对话",codeOn:"编程模式已开启：游戏与编程",codeOff:"编程模式已关闭",imgHint:"描述图片后发送",imgPre:"帮我画一个标志："}};
+var MODES={ar:{code:"البرمجة",img:"إنشاء صورة",nw:"ابدأ محادثة",codeOn:"وضع البرمجة مفعّل: صناعة الألعاب والأكواد",codeOff:"تم إيقاف وضع البرمجة",imgHint:"اكتب وصف الصورة ثم أرسل",imgPre:"ارسم لي شعاراً: "},en:{code:"Code",img:"Create image",nw:"Start a chat",codeOn:"Code mode on: games and programming",codeOff:"Code mode off",imgHint:"Describe the image, then send",imgPre:"Draw me a logo: "},fr:{code:"Code",img:"Créer une image",nw:"Démarrer une discussion",codeOn:"Mode code activé : jeux et programmation",codeOff:"Mode code désactivé",imgHint:"Décris l’image puis envoie",imgPre:"Dessine-moi un logo : "},zh:{code:"编程",img:"生成图片",nw:"开始新对话",codeOn:"编程模式已开启：游戏与编程",codeOff:"编程模式已关闭",imgHint:"描述图片后发送",imgPre:"帮我画一个标志："}};
 var CODEP="\nCODE MODE (ON): act as an expert programmer and game developer. For a game request: ask nothing unless essential, then deliver ONE complete, polished, self-contained ```html code block (single file, inline CSS+JS, no external libraries, mobile and keyboard controls, score, restart) and a short how-to-play. For other programming questions: give correct, runnable, well-commented code in a fenced block, explain it briefly and simply, mention how to run it, and point out common bugs. Keep code readable; prefer plain JavaScript unless another language is requested.";
 function updStudy(){var x=STUDY[lang]||STUDY.en,m=MODES[lang]||MODES.en,b=document.getElementById("studyBtn");if(!b)return;
   document.getElementById("studyTxt").textContent=x.n;b.setAttribute("aria-pressed",String(studyOn));b.classList.toggle("on",studyOn);
@@ -317,7 +415,7 @@ document.getElementById("newBtn2").addEventListener("click",function(){document.
 
 
 const KEY="codeai-chats",uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-let lang="ar",history=[],cur={id:uid()},saved=[],att=[],busy=false,sample=null,canImg=false,dl=null,ctrl=null,reqTok=0;
+let lang="en",history=[],cur={id:uid()},saved=[],att=[],busy=false,sample=null,canImg=false,dl=null,ctrl=null,reqTok=0;
 let dict=null,dictNoLang=false,listening=false,base="",voiceNext=false,rec=null,richId=0;const RICH={};
 try{const s=localStorage.getItem("codeai-lang");if(s&&L[s])lang=s;else{const n=(navigator.language||"").slice(0,2);if(L[n])lang=n}}catch(e){}
 try{saved=JSON.parse(localStorage.getItem(KEY)||"[]")||[]}catch(e){saved=[]}
@@ -869,6 +967,63 @@ function init(){fetch("/config").then(function(r){return r.json()}).then(functio
  draw();var lb=$("langBtn");if(lb)lb.addEventListener("click",function(){setTimeout(draw,300)});
  document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#langMenu"))setTimeout(draw,300)})}).catch(function(){})}
 init()})();
+</script>
+<div id="plBg"><div id="plBox"><div class="ph"><h3 id="plTitle"></h3><button type="button" class="px" id="plX" aria-label="close">×</button></div><div id="plList"></div></div></div>
+<script id="plugjs">
+(function(){
+/* To add a plugin: copy one object in PLUGINS and change the texts. status: "soon" or "ready" */
+var PLUGINS=[
+{id:"wardoc",status:"soon",
+ n:{ar:"استوديو الأفلام الوثائقية الحربية",en:"War Documentary Studio",fr:"Studio de documentaires de guerre",zh:"战争纪录片工作室"},
+ d:{ar:"يحوّل موضوع معركة أو حرب إلى ملف بحث موثّق، ونص بالعربية، وخرائط متحركة، وتعليق صوتي وموسيقى، ومشروع فيديو جاهز للتصيير.",
+    en:"Turns a battle or war topic into a sourced research file, an Arabic script, animated maps, narration, music and a video project ready to render.",
+    fr:"Transforme un sujet de bataille ou de guerre en dossier sourcé, script arabe, cartes animées, voix, musique et projet vidéo prêt à rendre.",
+    zh:"把战役或战争主题变成有出处的研究档案、阿拉伯语脚本、动态地图、旁白、音乐和可渲染的视频项目。"}},
+{id:"manim",status:"soon",
+ n:{ar:"Manim: رسوم الرياضيات المتحركة",en:"Manim: math animations",fr:"Manim : animations mathématiques",zh:"Manim：数学动画"},
+ d:{ar:"محرك برمجي لصناعة فيديوهات تشرح الرياضيات والعلوم بالرسوم المتحركة الدقيقة، كالمعادلات والمنحنيات والأشكال الهندسية.",
+    en:"An animation engine for explanatory math and science videos: equations, curves and geometric shapes animated with precision.",
+    fr:"Moteur d'animation pour vidéos explicatives de maths et de sciences : équations, courbes et formes géométriques animées avec précision.",
+    zh:"用于制作数学和科学讲解视频的动画引擎：精确地动画呈现公式、曲线和几何图形。"}},
+{id:"opuscar",status:"soon",
+ n:{ar:"Lemo-Opuscar: 99 أسلوب أفلام",en:"Lemo-Opuscar: 99 film styles",fr:"Lemo-Opuscar : 99 styles de films",zh:"Lemo-Opuscar：99 种影片风格"},
+ d:{ar:"تختار أسلوباً من 99 أسلوباً بصرياً وتعطيه قصتك، فيصنع الوكيل فيلماً قصيراً كاملاً بالكود، مثل الشرح والإطلاق والأخبار والأغاني المصورة.",
+    en:"Pick one of 99 visual styles and give it your story, and the agent makes a short film entirely in code: explainers, launches, news, music videos.",
+    fr:"Choisis l'un des 99 styles visuels et donne ton histoire : l'agent réalise un court film entièrement en code (explications, lancements, actualités, clips).",
+    zh:"从 99 种视觉风格中选一种，交给它你的故事，智能体就会完全用代码做出一部短片：讲解、发布、新闻、音乐视频。"}},
+{id:"r3rapier",status:"soon",
+ n:{ar:"React Three Rapier: فيزياء ثلاثية الأبعاد",en:"React Three Rapier: 3D physics",fr:"React Three Rapier : physique 3D",zh:"React Three Rapier：3D 物理"},
+ d:{ar:"مكتبة فيزياء لمشاهد وألعاب الويب ثلاثية الأبعاد، مبنية على محرك Rapier وتعمل مع React Three Fiber: أجسام صلبة وتصادمات وجاذبية.",
+    en:"A physics library for 3D web scenes and games, built on the Rapier engine and designed for React Three Fiber: rigid bodies, collisions and gravity.",
+    fr:"Bibliothèque de physique pour scènes et jeux 3D web, basée sur le moteur Rapier et conçue pour React Three Fiber : corps rigides, collisions et gravité.",
+    zh:"面向网页 3D 场景和游戏的物理库，基于 Rapier 引擎，配合 React Three Fiber 使用：刚体、碰撞和重力。"}}
+];
+var UI={ar:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},en:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},fr:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},zh:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."}};
+function lg(){return "en"}
+function $(i){return document.getElementById(i)}
+function render(){var l=lg(),u=UI[l],box=$("plList");$("plTitle").textContent=u.t;box.textContent="";
+ if(!PLUGINS.length){box.textContent=u.none;return}
+ PLUGINS.forEach(function(p){var c=document.createElement("div");c.className="pc";
+  var t=document.createElement("button");t.type="button";t.className="pt plugin-toggle";t.setAttribute("aria-expanded","false");
+  var n=document.createElement("span");n.className="pn";n.textContent=p.n.en;
+  var b=document.createElement("span");b.className="pb";b.textContent=u[p.status]||u.soon;
+  var arrow=document.createElement("span");arrow.className="plugin-arrow";arrow.textContent="＋";arrow.setAttribute("aria-hidden","true");
+  t.appendChild(n);t.appendChild(b);t.appendChild(arrow);
+  var d=document.createElement("div");d.className="pd";d.textContent=p.d.en;d.hidden=true;
+  t.onclick=function(){var open=d.hidden;d.hidden=!open;t.setAttribute("aria-expanded",String(open));arrow.textContent=open?"−":"＋";};
+  c.appendChild(t);c.appendChild(d);box.appendChild(c)})}
+function setLabel(){var s=document.querySelector("#plBtn span");if(s)s.textContent="Plugins"}
+function init(){var img=$("imgBtn");if(!img)return;
+ var b=document.createElement("button");b.type="button";b.className="sact";b.id="plBtn";
+ b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3H5a2 2 0 00-2 2v5h2a2 2 0 110 4H3v5a2 2 0 002 2h5v-2a2 2 0 114 0v2h5a2 2 0 002-2v-5h-2a2 2 0 110-4h2V5a2 2 0 00-2-2h-5v2a2 2 0 11-4 0z"/></svg><span></span>';
+ img.parentNode.appendChild(b);setLabel();
+ b.onclick=function(){render();$("plBg").className="on";document.body.classList.remove("hist")};
+ $("plX").onclick=function(){$("plBg").className=""};
+ $("plBg").onclick=function(e){if(e.target===this)this.className=""};
+ var lb=$("langBtn");if(lb)lb.addEventListener("click",function(){setTimeout(setLabel,300)});
+ document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#langMenu"))setTimeout(function(){setLabel();if($("plBg").className==="on")render()},300)})}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
 </script>
 </body>
 </html>
