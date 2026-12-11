@@ -972,6 +972,126 @@ function init(){fetch("/config").then(function(r){return r.json()}).then(functio
 init()})();
 </script>
 <div id="plBg"><div id="plBox"><div class="ph"><h3 id="plTitle"></h3><button type="button" class="px" id="plX" aria-label="close">×</button></div><div id="plList"></div></div></div>
+<style id="toolscss">
+#tlBg{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:99;padding:16px}
+#tlBg.on{display:flex}
+#tlBox{background:#141414;border:1px solid var(--border);border-radius:18px;padding:18px;width:100%;max-width:560px;max-height:90vh;overflow:auto;color:var(--text)}
+#tlBox h3{margin:0 0 10px;font-size:1.05rem;display:flex;justify-content:space-between;align-items:center}
+#tlBox .tx{border:0;background:none;color:var(--text);font-size:1.4rem;cursor:pointer}
+#tlBox input,#tlBox textarea,#tlBox select{width:100%;box-sizing:border-box;background:#0d0d0d;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 10px;font:inherit;margin:4px 0}
+#tlBox textarea{min-height:90px;resize:vertical}
+#tlBox .tb{background:var(--user);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px 14px;cursor:pointer;font:inherit;margin:4px 4px 4px 0}
+#tlBox .tb:hover{filter:brightness(1.2)}
+#tlBox canvas{width:100%;border-radius:12px;background:#0a0a0a;border:1px solid var(--border);display:block;margin:8px 0}
+#tlBox .tn{font-size:.82rem;opacity:.7;line-height:1.6;margin:6px 0}
+#tlBox .tout{white-space:pre-wrap;background:#0d0d0d;border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px;line-height:1.7;font-size:.92rem;unicode-bidi:plaintext}
+#tlBox .scene{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0;unicode-bidi:plaintext}
+#tlBox .scene b{display:block;opacity:.75;font-size:.8rem;margin-bottom:2px}
+</style>
+<script id="toolsjs">
+(function(){
+var $=function(i){return document.getElementById(i)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var live=0;
+/* ---- Manim-lite: animated function plots ---- */
+function manim(h){
+ h.appendChild(el("p","tn","Draws a curve step by step, like a Manim scene. Type a formula in x: sin(x), x^2, cos(2*x)/x, sqrt(x)."));
+ var inp=el("input");inp.value="sin(x)";h.appendChild(inp);
+ var cv=el("canvas");cv.width=520;cv.height=300;h.appendChild(cv);
+ var run=el("button","tb","▶ Animate");h.appendChild(run);
+ var pre=[["sin(x)","sin"],["x^2","x²"],["Unit circle","circle"]];
+ pre.forEach(function(p){var b=el("button","tb",p[1]);b.onclick=function(){if(p[0]==="Unit circle"){circle()}else{inp.value=p[0];go()}};h.appendChild(b)});
+ var g=cv.getContext("2d"),token=0,W=520,H=300;
+ function axes(sx,sy){g.fillStyle="#0a0a0a";g.fillRect(0,0,W,H);g.strokeStyle="#333";g.lineWidth=1;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.moveTo(W/2,0);g.lineTo(W/2,H);g.stroke();
+  g.fillStyle="#777";g.font="11px sans-serif";for(var i=-5;i<=5;i++){if(i){g.fillText(i,W/2+i*sx-3,H/2+13);if(i%2===0)g.fillText(-i,W/2+4,H/2+i*sy*-1+4)}}}
+ function compile(s){s=String(s).replace(/\^/g,"**").replace(/\bpi\b/gi,"Math.PI");
+  var rest=s.replace(/\b(sin|cos|tan|sqrt|abs|exp|log)\b/g,"").replace(/Math\.PI/g,"");
+  if(!/^[0-9x+\-*\/().\s,]*$/.test(rest))return null;
+  s=s.replace(/\b(sin|cos|tan|sqrt|abs|exp|log)\b/g,"Math.$1");
+  try{return new Function("x","return "+s)}catch(e){return null}}
+ function go(){var f=compile(inp.value);if(!f){alert("Formula not understood");return}
+  var my=++token,sx=W/11,sy=H/11,k=0,N=260;
+  (function step(){if(my!==token||!cv.isConnected)return;axes(sx,sy);g.strokeStyle="#4da3ff";g.lineWidth=2.5;g.beginPath();var first=true;
+   for(var i=0;i<=k;i++){var x=-5+10*i/N,y;try{y=f(x)}catch(e){y=NaN}
+    if(!isFinite(y)||Math.abs(y)>6){first=true;continue}
+    var px=W/2+x*sx,py=H/2-y*sy;if(first){g.moveTo(px,py);first=false}else g.lineTo(px,py)}
+   g.stroke();k+=3;if(k<=N+3)requestAnimationFrame(step)})()}
+ function circle(){var my=++token,sx=W/11,t=0,R=2.2;
+  (function step(){if(my!==token||!cv.isConnected)return;axes(sx,sx);var cx=W/2-2*sx,cy=H/2,r=R*sx;
+   g.strokeStyle="#555";g.beginPath();g.arc(cx,cy,r,0,6.2832);g.stroke();
+   var px=cx+r*Math.cos(t),py=cy-r*Math.sin(t);g.strokeStyle="#ffb84d";g.beginPath();g.moveTo(cx,cy);g.lineTo(px,py);g.stroke();
+   g.fillStyle="#ffb84d";g.beginPath();g.arc(px,py,5,0,6.2832);g.fill();
+   g.strokeStyle="#4da3ff";g.lineWidth=2.5;g.beginPath();for(var a=0;a<=t;a+=0.05){var X=cx+r+a*sx*0.9,Y=cy-r*Math.sin(a);if(a===0)g.moveTo(X,Y);else g.lineTo(X,Y)}g.stroke();
+   g.lineWidth=1;g.setLineDash([3,3]);g.strokeStyle="#4da3ff";g.beginPath();g.moveTo(px,py);g.lineTo(cx+r+t*sx*0.9,py);g.stroke();g.setLineDash([]);
+   t+=0.03;if(t<6.4)requestAnimationFrame(step)})()}
+ run.onclick=go;go()}
+/* ---- Rapier-lite: 2D physics ---- */
+function rapier(h){
+ h.appendChild(el("p","tn","A 2D physics playground (gravity, bounce, collisions). The real React Three Rapier is a 3D library for React projects. Click the canvas to drop a ball."));
+ var cv=el("canvas");cv.width=520;cv.height=320;h.appendChild(cv);
+ var gl=el("label","tn","Gravity");var gr=el("input");gr.type="range";gr.min=0;gr.max=30;gr.value=12;gl.appendChild(gr);h.appendChild(gl);
+ var bl=el("label","tn","Bounce");var br=el("input");br.type="range";br.min=0;br.max=100;br.value=70;bl.appendChild(br);h.appendChild(bl);
+ var clr=el("button","tb","Clear");h.appendChild(clr);
+ var g=cv.getContext("2d"),W=520,H=320,B=[],my=++live;
+ function add(x,y){B.push({x:x,y:y,vx:(Math.random()-.5)*160,vy:0,r:10+Math.random()*14,c:"hsl("+(Math.random()*360|0)+",70%,60%)"});if(B.length>60)B.shift()}
+ cv.onclick=function(e){var r=cv.getBoundingClientRect();add((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)};
+ clr.onclick=function(){B.length=0};
+ for(var i=0;i<6;i++)add(60+i*80,40+i*10);
+ var last=performance.now();
+ (function loop(now){if(my!==live||!cv.isConnected)return;var dt=Math.min(.03,(now-last)/1000);last=now;
+  var G=gr.value*30,E=br.value/100;
+  B.forEach(function(b){b.vy+=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
+   if(b.y+b.r>H){b.y=H-b.r;b.vy=-b.vy*E;b.vx*=.99;if(Math.abs(b.vy)<8)b.vy=0}
+   if(b.x-b.r<0){b.x=b.r;b.vx=-b.vx*E}if(b.x+b.r>W){b.x=W-b.r;b.vx=-b.vx*E}if(b.y-b.r<0){b.y=b.r;b.vy=-b.vy*E}});
+  for(var i=0;i<B.length;i++)for(var j=i+1;j<B.length;j++){var a=B[i],c=B[j],dx=c.x-a.x,dy=c.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||.01,m=a.r+c.r;
+   if(d<m){var nx=dx/d,ny=dy/d,o=(m-d)/2;a.x-=nx*o;a.y-=ny*o;c.x+=nx*o;c.y+=ny*o;
+    var rv=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;if(rv<0){var jx=-(1+E)*rv/2;a.vx-=jx*nx;a.vy-=jx*ny;c.vx+=jx*nx;c.vy+=jx*ny}}}
+  g.fillStyle="#0a0a0a";g.fillRect(0,0,W,H);B.forEach(function(b){g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.r,0,6.2832);g.fill()});
+  requestAnimationFrame(loop)})(last)}
+/* ---- charGPT-lite: character n-gram model trained in the browser ---- */
+function chargpt(h){
+ h.appendChild(el("p","tn","A tiny character-level language model (n-gram) trained right here on the text below. It shows the idea behind charGPT: learn which character follows which, then generate. It is NOT a 10M-parameter GPT."));
+ var ta=el("textarea");ta.value="العلم نور والجهل ظلام. من جدّ وجد ومن زرع حصد. الطالب المجتهد يحب المعرفة ويسأل كثيرا. القراءة غذاء العقل والكتابة تثبت الفكر. اطلب العلم من المهد الى اللحد. الوقت كالسيف ان لم تقطعه قطعك. ";
+ h.appendChild(ta);
+ var o=el("select");[2,3,4,5].forEach(function(n){var x=el("option",null,"Context: "+n+" characters");x.value=n;if(n===3)x.selected=true;o.appendChild(x)});h.appendChild(o);
+ var run=el("button","tb","Train & generate");h.appendChild(run);var out=el("div","tout","");h.appendChild(out);
+ run.onclick=function(){var t=ta.value.replace(/\s+/g," "),n=+o.value;if(t.length<n+20){out.textContent="Write a longer training text (at least 40 characters).";return}
+  var M={};for(var i=0;i+n<t.length;i++){var k=t.substr(i,n),c=t[i+n];(M[k]=M[k]||[]).push(c)}
+  var keys=Object.keys(M),k=t.substr(0,n),s=k;
+  for(var j=0;j<260;j++){var nx=M[k];if(!nx){k=keys[Math.random()*keys.length|0];s+=" ";continue}s+=nx[Math.random()*nx.length|0];k=s.slice(-n)}
+  out.textContent=s+"\n\n— trained on "+t.length+" characters, "+keys.length+" contexts."}}
+/* ---- Opuscar-lite: film style prompt builder ---- */
+function opuscar(h){
+ h.appendChild(el("p","tn","ersoub's own list of visual film styles (not the 99 styles of the Lemo-Opuscar project). Pick a style and a story; you get a ready prompt to paste into any video or image tool."));
+ var S=["Film noir (black and white, hard shadows)","Epic war documentary (archival, desaturated)","Wes-Anderson-like symmetry (pastel, centered)","Cyberpunk neon night","Hand-drawn whiteboard explainer","Retro 80s VHS","Studio-style 2D animation (warm colors)","Minimal motion graphics (flat shapes)","Silent-film era (grain, title cards)","Nature documentary (macro, golden light)","Sci-fi space opera","Medieval manuscript illumination","Western (dusty, wide shots)","Horror (low light, slow zoom)","Clay stop-motion","Arabic calligraphy kinetic text","Isometric 3D diorama","Watercolor storybook","News broadcast (lower thirds)","Music video (fast cuts, color grading)"];
+ var sel=el("select");S.forEach(function(s,i){var x=el("option",null,s);x.value=i;sel.appendChild(x)});h.appendChild(sel);
+ var st=el("textarea");st.placeholder="Your story or topic (e.g. The story of Ibn al-Haytham and the camera obscura)";h.appendChild(st);
+ var du=el("select");[["15","15 seconds"],["30","30 seconds"],["60","60 seconds"],["120","2 minutes"]].forEach(function(d){var x=el("option",null,d[1]);x.value=d[0];du.appendChild(x)});h.appendChild(du);
+ var run=el("button","tb","Build prompt"),cp=el("button","tb","Copy");h.appendChild(run);h.appendChild(cp);var out=el("div","tout","");h.appendChild(out);
+ run.onclick=function(){var s=S[sel.value];out.textContent="Create a "+du.value+"-second short film.\nStyle: "+s+".\nStory: "+(st.value.trim()||"(write your story)")+".\nStructure: opening hook (first 3 seconds), 3 to 5 scenes with one idea each, a closing image.\nFor every scene give: shot type, camera movement, lighting, color palette, on-screen text, and narration line.\nKeep the same visual style in all shots."};
+ cp.onclick=function(){try{navigator.clipboard.writeText(out.textContent);cp.textContent="Copied ✓";setTimeout(function(){cp.textContent="Copy"},1200)}catch(e){}}}
+/* ---- WarDoc-lite: documentary outline from the verified Wikipedia answer ---- */
+function wardoc(h){
+ h.appendChild(el("p","tn","Type a battle or war. ersoub looks it up (Wikipedia, verified) and turns the facts into a documentary outline: scenes, narration and a visual idea for each. It does not render a video."));
+ var inp=el("input");inp.placeholder="e.g. معركة القادسية  /  Battle of Hattin";h.appendChild(inp);
+ var run=el("button","tb","Build outline");h.appendChild(run);var out=el("div",null,"");h.appendChild(out);
+ var V=["Animated map showing the two sides","Timeline bar with the key date","Archival-style illustration of the forces","Close-up map of the battlefield and movements","Text card with the outcome","Closing image: the place today"];
+ run.onclick=function(){var q=inp.value.trim();if(!q)return;out.textContent="…";
+  fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:"tutor",lang:"ar",messages:[{role:"user",content:"ما هي "+q}]})})
+  .then(function(r){return r.json()}).then(function(d){var t=String(d.text||"").replace(/\s+/g," ").trim();
+   out.textContent="";if(!t||/لم أجد|I did not find|couldn/i.test(t)){out.appendChild(el("div","tout","No verified source found for this topic. Try the full official name."));return}
+   var ss=(t.match(/[^.؟?!۔。]+[.؟?!۔。]?/g)||[t]).map(function(x){return x.trim()}).filter(function(x){return x.length>12}).slice(0,6);
+   out.appendChild(el("div","tn","Documentary outline: "+q+" — "+ss.length+" scenes (about "+ss.length*20+" seconds of narration)"));
+   ss.forEach(function(s,i){var c=el("div","scene");c.appendChild(el("b",null,"Scene "+(i+1)+" — "+V[i%V.length]));c.appendChild(el("span",null,s));out.appendChild(c)});
+   out.appendChild(el("div","tn","Source: verified Wikipedia answer. Check the facts before publishing."))})
+  .catch(function(){out.textContent="";out.appendChild(el("div","tout","Could not reach the server. Try again."))})}}
+var REG={manim:["Manim-lite: animated math",manim],r3rapier:["Physics playground (2D)",rapier],chargpt:["charGPT-lite: tiny language model",chargpt],opuscar:["Film style prompt builder",opuscar],wardoc:["Documentary outline builder",wardoc]};
+window.ersoubTools={has:function(id){return !!REG[id]},open:function(id){var r=REG[id];if(!r)return;
+ var bg=$("tlBg");if(!bg){bg=el("div");bg.id="tlBg";bg.innerHTML='<div id="tlBox"><h3><span id="tlT"></span><button type="button" class="tx" id="tlX" aria-label="close">×</button></h3><div id="tlH"></div></div>';document.body.appendChild(bg);
+  var close=function(){bg.className="";$("tlH").textContent="";live++};$("tlX").onclick=close;bg.onclick=function(e){if(e.target===bg)close()}}
+ $("tlT").textContent=r[0];$("tlH").textContent="";r[1]($("tlH"));bg.className="on"}};
+})();
+</script>
 <script id="plugjs">
 (function(){
 /* To add a plugin: copy one object in PLUGINS and change the texts. status: "soon" or "ready" */
@@ -1007,26 +1127,30 @@ var PLUGINS=[
     fr:"Projet pédagogique en C++ et CUDA qui construit de zéro un petit modèle de langage de type GPT, des tokens et de l'attention à l'entraînement et à la génération, avec un guide PDF.",
     zh:"一个 C++ 和 CUDA 教学项目，从零构建小型 GPT 式语言模型：从分词、注意力到训练和生成，附 PDF 指南。"}}
 ];
-var UI={ar:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},en:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},fr:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},zh:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."}};
-function lg(){return "en"}
+var UI={"ar": {"t": "الإضافات", "soon": "قريباً", "ready": "متاح", "open": "فتح ▸", "none": "لا توجد إضافات بعد."}, "en": {"t": "Plugins", "soon": "Coming soon", "ready": "Available", "open": "Open ▸", "none": "No plugins yet."}, "fr": {"t": "Extensions", "soon": "Bientôt", "ready": "Disponible", "open": "Ouvrir ▸", "none": "Aucune extension pour le moment."}, "zh": {"t": "插件", "soon": "即将推出", "ready": "可用", "open": "打开 ▸", "none": "还没有插件。"}};
+var XL={"es": {"t": "Complementos", "soon": "Próximamente", "ready": "Disponible", "open": "Abrir ▸", "none": "Aún no hay complementos.", "n": ["Estudio de documentales de guerra", "Manim: animaciones matemáticas", "Lemo-Opuscar: 99 estilos de cine", "React Three Rapier: física 3D", "charGPT: crea un LLM desde cero"], "d": ["Convierte un tema de batalla o guerra en un dossier con fuentes, guion, mapas animados, narración y un proyecto de vídeo.", "Motor de animación para vídeos de matemáticas y ciencias: ecuaciones, curvas y formas geométricas.", "Elige uno de 99 estilos visuales, dale tu historia y el agente crea un cortometraje en código.", "Biblioteca de física para escenas y juegos 3D en la web: cuerpos rígidos, colisiones y gravedad.", "Proyecto educativo en C++ y CUDA que construye desde cero un pequeño modelo de lenguaje tipo GPT."]}, "de": {"t": "Erweiterungen", "soon": "Demnächst", "ready": "Verfügbar", "open": "Öffnen ▸", "none": "Noch keine Erweiterungen.", "n": ["Studio für Kriegsdokumentationen", "Manim: Mathe-Animationen", "Lemo-Opuscar: 99 Filmstile", "React Three Rapier: 3D-Physik", "charGPT: ein LLM von Grund auf"], "d": ["Macht aus einem Schlacht- oder Kriegsthema eine belegte Recherche, ein Skript, animierte Karten, Sprecher und ein Videoprojekt.", "Animations-Engine für Erklärvideos in Mathe und Naturwissenschaften: Gleichungen, Kurven und geometrische Formen.", "Wähle einen von 99 visuellen Stilen, gib deine Geschichte vor, und der Agent erstellt einen Kurzfilm im Code.", "Physikbibliothek für 3D-Webszenen und Spiele: Starrkörper, Kollisionen und Schwerkraft.", "Lehrprojekt in C++ und CUDA, das ein kleines GPT-ähnliches Sprachmodell von Grund auf baut."]}, "it": {"t": "Estensioni", "soon": "Prossimamente", "ready": "Disponibile", "open": "Apri ▸", "none": "Ancora nessuna estensione.", "n": ["Studio di documentari di guerra", "Manim: animazioni matematiche", "Lemo-Opuscar: 99 stili di film", "React Three Rapier: fisica 3D", "charGPT: costruisci un LLM da zero"], "d": ["Trasforma un tema di battaglia o guerra in un dossier con fonti, sceneggiatura, mappe animate, voce narrante e progetto video.", "Motore di animazione per video di matematica e scienze: equazioni, curve e forme geometriche.", "Scegli uno di 99 stili visivi, dagli la tua storia e l’agente crea un cortometraggio in codice.", "Libreria di fisica per scene e giochi 3D sul web: corpi rigidi, collisioni e gravità.", "Progetto didattico in C++ e CUDA che costruisce da zero un piccolo modello linguistico in stile GPT."]}, "pt": {"t": "Extensões", "soon": "Em breve", "ready": "Disponível", "open": "Abrir ▸", "none": "Ainda não há extensões.", "n": ["Estúdio de documentários de guerra", "Manim: animações matemáticas", "Lemo-Opuscar: 99 estilos de filme", "React Three Rapier: física 3D", "charGPT: crie um LLM do zero"], "d": ["Transforma um tema de batalha ou guerra em um dossiê com fontes, roteiro, mapas animados, narração e projeto de vídeo.", "Motor de animação para vídeos de matemática e ciências: equações, curvas e formas geométricas.", "Escolha um dos 99 estilos visuais, dê sua história e o agente cria um curta em código.", "Biblioteca de física para cenas e jogos 3D na web: corpos rígidos, colisões e gravidade.", "Projeto educacional em C++ e CUDA que constrói do zero um pequeno modelo de linguagem estilo GPT."]}, "ru": {"t": "Плагины", "soon": "Скоро", "ready": "Доступно", "open": "Открыть ▸", "none": "Плагинов пока нет.", "n": ["Студия военных документалок", "Manim: математические анимации", "Lemo-Opuscar: 99 стилей кино", "React Three Rapier: 3D-физика", "charGPT: LLM с нуля"], "d": ["Превращает тему сражения или войны в досье с источниками, сценарий, анимированные карты, озвучку и видеопроект.", "Движок анимации для объясняющих видео по математике и наукам: уравнения, кривые и фигуры.", "Выберите один из 99 визуальных стилей, дайте свою историю, и агент создаст короткометражку в коде.", "Физическая библиотека для 3D-сцен и игр в вебе: твёрдые тела, столкновения и гравитация.", "Учебный проект на C++ и CUDA: небольшая языковая модель в стиле GPT, построенная с нуля."]}, "tr": {"t": "Eklentiler", "soon": "Yakında", "ready": "Kullanılabilir", "open": "Aç ▸", "none": "Henüz eklenti yok.", "n": ["Savaş belgeseli stüdyosu", "Manim: matematik animasyonları", "Lemo-Opuscar: 99 film stili", "React Three Rapier: 3D fizik", "charGPT: sıfırdan bir LLM"], "d": ["Bir savaş konusunu kaynaklı araştırma, senaryo, animasyonlu haritalar, seslendirme ve video projesine dönüştürür.", "Matematik ve fen anlatım videoları için animasyon motoru: denklemler, eğriler ve geometrik şekiller.", "99 görsel stilden birini seç, hikâyeni ver; ajan kodla kısa bir film yapsın.", "3D web sahneleri ve oyunlar için fizik kütüphanesi: katı cisimler, çarpışmalar ve yer çekimi.", "Sıfırdan küçük bir GPT tarzı dil modeli kuran C++ ve CUDA eğitim projesi."]}, "ja": {"t": "プラグイン", "soon": "近日公開", "ready": "利用可能", "open": "開く ▸", "none": "プラグインはまだありません。", "n": ["戦争ドキュメンタリースタジオ", "Manim：数学アニメーション", "Lemo-Opuscar：99の映像スタイル", "React Three Rapier：3D物理", "charGPT：ゼロから作るLLM"], "d": ["戦いや戦争のテーマを、出典付きの調査資料、脚本、アニメーション地図、ナレーション、動画プロジェクトに変えます。", "数学や科学の解説動画のためのアニメーションエンジン：数式、曲線、図形。", "99種類の映像スタイルから選び、ストーリーを渡すと、エージェントがコードで短編映画を作ります。", "Web上の3Dシーンやゲーム向け物理ライブラリ：剛体、衝突、重力。", "小さなGPT型言語モデルをゼロから作るC++とCUDAの学習プロジェクト。"]}, "ko": {"t": "플러그인", "soon": "곧 제공", "ready": "사용 가능", "open": "열기 ▸", "none": "아직 플러그인이 없습니다.", "n": ["전쟁 다큐멘터리 스튜디오", "Manim: 수학 애니메이션", "Lemo-Opuscar: 99가지 영화 스타일", "React Three Rapier: 3D 물리", "charGPT: 처음부터 만드는 LLM"], "d": ["전투나 전쟁 주제를 출처가 있는 조사 자료, 대본, 애니메이션 지도, 내레이션, 영상 프로젝트로 바꿉니다.", "수학·과학 설명 영상을 위한 애니메이션 엔진: 방정식, 곡선, 도형.", "99가지 시각 스타일 중 하나를 고르고 이야기를 주면, 에이전트가 코드로 단편 영화를 만듭니다.", "웹 3D 장면과 게임을 위한 물리 라이브러리: 강체, 충돌, 중력.", "작은 GPT형 언어 모델을 처음부터 만드는 C++/CUDA 교육 프로젝트."]}, "hi": {"t": "प्लगइन", "soon": "जल्द आ रहा है", "ready": "उपलब्ध", "open": "खोलें ▸", "none": "अभी कोई प्लगइन नहीं है।", "n": ["युद्ध वृत्तचित्र स्टूडियो", "Manim: गणित एनिमेशन", "Lemo-Opuscar: 99 फ़िल्म शैलियाँ", "React Three Rapier: 3D भौतिकी", "charGPT: शुरू से LLM बनाएँ"], "d": ["किसी युद्ध के विषय को स्रोत-सहित शोध, स्क्रिप्ट, एनिमेटेड नक्शे, वॉइसओवर और वीडियो प्रोजेक्ट में बदलता है।", "गणित और विज्ञान समझाने वाले वीडियो के लिए एनिमेशन इंजन: समीकरण, वक्र और ज्यामितीय आकृतियाँ।", "99 दृश्य शैलियों में से एक चुनें, अपनी कहानी दें, और एजेंट कोड से छोटी फ़िल्म बनाएगा।", "वेब 3D दृश्यों और गेम के लिए भौतिकी लाइब्रेरी: ठोस पिंड, टकराव और गुरुत्वाकर्षण।", "C++ और CUDA का शैक्षिक प्रोजेक्ट जो शुरू से छोटा GPT-जैसा भाषा मॉडल बनाता है।"]}, "id": {"t": "Plugin", "soon": "Segera hadir", "ready": "Tersedia", "open": "Buka ▸", "none": "Belum ada plugin.", "n": ["Studio dokumenter perang", "Manim: animasi matematika", "Lemo-Opuscar: 99 gaya film", "React Three Rapier: fisika 3D", "charGPT: bangun LLM dari nol"], "d": ["Mengubah topik pertempuran atau perang menjadi dokumen riset bersumber, naskah, peta animasi, narasi, dan proyek video.", "Mesin animasi untuk video penjelasan matematika dan sains: persamaan, kurva, dan bentuk geometri.", "Pilih satu dari 99 gaya visual, berikan ceritamu, dan agen membuat film pendek lewat kode.", "Pustaka fisika untuk adegan dan gim 3D web: benda tegar, tumbukan, dan gravitasi.", "Proyek edukasi C++ dan CUDA yang membangun model bahasa mini ala GPT dari nol."]}, "nl": {"t": "Plug-ins", "soon": "Binnenkort", "ready": "Beschikbaar", "open": "Openen ▸", "none": "Nog geen plug-ins.", "n": ["Studio voor oorlogsdocumentaires", "Manim: wiskunde-animaties", "Lemo-Opuscar: 99 filmstijlen", "React Three Rapier: 3D-fysica", "charGPT: een LLM vanaf nul"], "d": ["Maakt van een slag- of oorlogsonderwerp een onderbouwd dossier, script, geanimeerde kaarten, voice-over en videoproject.", "Animatie-engine voor uitlegvideo’s over wiskunde en wetenschap: vergelijkingen, krommen en vormen.", "Kies een van 99 visuele stijlen, geef je verhaal, en de agent maakt een korte film in code.", "Natuurkundebibliotheek voor 3D-webscènes en games: starre lichamen, botsingen en zwaartekracht.", "Educatief C++- en CUDA-project dat vanaf nul een klein GPT-achtig taalmodel bouwt."]}, "pl": {"t": "Wtyczki", "soon": "Wkrótce", "ready": "Dostępne", "open": "Otwórz ▸", "none": "Brak wtyczek.", "n": ["Studio filmów dokumentalnych o wojnie", "Manim: animacje matematyczne", "Lemo-Opuscar: 99 stylów filmowych", "React Three Rapier: fizyka 3D", "charGPT: LLM od zera"], "d": ["Zamienia temat bitwy lub wojny w opracowanie ze źródłami, scenariusz, animowane mapy, narrację i projekt wideo.", "Silnik animacji do filmów objaśniających matematykę i naukę: równania, krzywe i figury.", "Wybierz jeden z 99 stylów wizualnych, podaj historię, a agent stworzy krótki film w kodzie.", "Biblioteka fizyki do scen i gier 3D w sieci: bryły sztywne, kolizje i grawitacja.", "Edukacyjny projekt w C++ i CUDA budujący od zera mały model językowy w stylu GPT."]}, "vi": {"t": "Tiện ích mở rộng", "soon": "Sắp ra mắt", "ready": "Có sẵn", "open": "Mở ▸", "none": "Chưa có tiện ích nào.", "n": ["Xưởng phim tài liệu chiến tranh", "Manim: hoạt hình toán học", "Lemo-Opuscar: 99 phong cách phim", "React Three Rapier: vật lý 3D", "charGPT: tự xây một LLM"], "d": ["Biến chủ đề trận đánh hoặc chiến tranh thành hồ sơ có nguồn, kịch bản, bản đồ động, lời bình và dự án video.", "Công cụ hoạt hình cho video giải thích toán và khoa học: phương trình, đường cong và hình học.", "Chọn một trong 99 phong cách hình ảnh, đưa câu chuyện của bạn, tác tử sẽ tạo phim ngắn bằng mã.", "Thư viện vật lý cho cảnh và trò chơi 3D trên web: vật rắn, va chạm và trọng lực.", "Dự án giáo dục C++ và CUDA xây dựng từ đầu một mô hình ngôn ngữ nhỏ kiểu GPT."]}, "th": {"t": "ปลั๊กอิน", "soon": "เร็วๆ นี้", "ready": "พร้อมใช้งาน", "open": "เปิด ▸", "none": "ยังไม่มีปลั๊กอิน", "n": ["สตูดิโอสารคดีสงคราม", "Manim: แอนิเมชันคณิตศาสตร์", "Lemo-Opuscar: 99 สไตล์ภาพยนตร์", "React Three Rapier: ฟิสิกส์ 3 มิติ", "charGPT: สร้าง LLM จากศูนย์"], "d": ["เปลี่ยนหัวข้อการรบหรือสงครามเป็นแฟ้มวิจัยที่มีแหล่งอ้างอิง สคริปต์ แผนที่เคลื่อนไหว เสียงบรรยาย และโปรเจกต์วิดีโอ", "เอนจินแอนิเมชันสำหรับวิดีโออธิบายคณิตศาสตร์และวิทยาศาสตร์: สมการ เส้นโค้ง และรูปทรง", "เลือกหนึ่งจาก 99 สไตล์ภาพ ใส่เรื่องราวของคุณ แล้วเอเจนต์จะสร้างหนังสั้นด้วยโค้ด", "ไลบรารีฟิสิกส์สำหรับฉากและเกม 3 มิติบนเว็บ: วัตถุแข็ง การชน และแรงโน้มถ่วง", "โปรเจกต์การเรียนรู้ C++ และ CUDA ที่สร้างโมเดลภาษาขนาดเล็กแบบ GPT ตั้งแต่ศูนย์"]}, "fa": {"t": "افزونه‌ها", "soon": "به‌زودی", "ready": "در دسترس", "open": "باز کردن ▸", "none": "هنوز افزونه‌ای نیست.", "n": ["استودیوی مستند جنگی", "Manim: انیمیشن‌های ریاضی", "Lemo-Opuscar: ۹۹ سبک فیلم", "React Three Rapier: فیزیک سه‌بعدی", "charGPT: ساخت LLM از صفر"], "d": ["موضوع یک نبرد یا جنگ را به پرونده پژوهشی منبع‌دار، فیلمنامه، نقشه‌های متحرک، روایت و پروژه ویدیویی تبدیل می‌کند.", "موتور انیمیشن برای ویدیوهای آموزشی ریاضی و علوم: معادلات، منحنی‌ها و شکل‌های هندسی.", "یکی از ۹۹ سبک تصویری را انتخاب کنید، داستانتان را بدهید و عامل با کد یک فیلم کوتاه می‌سازد.", "کتابخانه فیزیک برای صحنه‌ها و بازی‌های سه‌بعدی وب: اجسام صلب، برخورد و گرانش.", "پروژه آموزشی C++ و CUDA که یک مدل زبانی کوچک شبیه GPT را از صفر می‌سازد."]}, "ur": {"t": "پلگ اِنز", "soon": "جلد آ رہا ہے", "ready": "دستیاب", "open": "کھولیں ▸", "none": "ابھی کوئی پلگ اِن نہیں۔", "n": ["جنگی دستاویزی فلم اسٹوڈیو", "Manim: ریاضی اینیمیشن", "Lemo-Opuscar: ۹۹ فلمی انداز", "React Three Rapier: تھری ڈی طبیعیات", "charGPT: شروع سے LLM بنائیں"], "d": ["کسی جنگ یا معرکے کے موضوع کو حوالوں والی تحقیق، اسکرپٹ، متحرک نقشے، آواز اور ویڈیو پروجیکٹ میں بدلتا ہے۔", "ریاضی اور سائنس کی وضاحتی ویڈیوز کے لیے اینیمیشن انجن: مساوات، منحنی اور اشکال۔", "۹۹ بصری انداز میں سے ایک چنیں، اپنی کہانی دیں، اور ایجنٹ کوڈ سے مختصر فلم بنائے گا۔", "ویب تھری ڈی مناظر اور گیمز کے لیے طبیعیات لائبریری: ٹھوس اجسام، ٹکراؤ اور کششِ ثقل۔", "C++ اور CUDA کا تعلیمی پروجیکٹ جو شروع سے چھوٹا GPT جیسا زبانی ماڈل بناتا ہے۔"]}, "bn": {"t": "প্লাগইন", "soon": "শীঘ্রই আসছে", "ready": "উপলব্ধ", "open": "খুলুন ▸", "none": "এখনও কোনো প্লাগইন নেই।", "n": ["যুদ্ধ ডকুমেন্টারি স্টুডিও", "Manim: গণিতের অ্যানিমেশন", "Lemo-Opuscar: ৯৯টি চলচ্চিত্র শৈলী", "React Three Rapier: ৩ডি পদার্থবিদ্যা", "charGPT: শুরু থেকে LLM তৈরি"], "d": ["যুদ্ধের বিষয়কে সূত্রসহ গবেষণা, স্ক্রিপ্ট, অ্যানিমেটেড মানচিত্র, ধারাভাষ্য ও ভিডিও প্রকল্পে রূপ দেয়।", "গণিত ও বিজ্ঞানের ব্যাখ্যামূলক ভিডিওর জন্য অ্যানিমেশন ইঞ্জিন: সমীকরণ, বক্ররেখা ও জ্যামিতিক আকার।", "৯৯টি দৃশ্য শৈলীর একটি বেছে নিন, গল্প দিন, এজেন্ট কোডে ছোট চলচ্চিত্র বানাবে।", "ওয়েবের ৩ডি দৃশ্য ও গেমের জন্য পদার্থবিদ্যা লাইব্রেরি: কঠিন বস্তু, সংঘর্ষ ও মহাকর্ষ।", "C++ ও CUDA-র শিক্ষামূলক প্রকল্প, যা শুরু থেকে ছোট GPT-ধরনের ভাষা মডেল বানায়।"]}, "sv": {"t": "Tillägg", "soon": "Kommer snart", "ready": "Tillgänglig", "open": "Öppna ▸", "none": "Inga tillägg än.", "n": ["Studio för krigsdokumentärer", "Manim: matematikanimationer", "Lemo-Opuscar: 99 filmstilar", "React Three Rapier: 3D-fysik", "charGPT: bygg en LLM från grunden"], "d": ["Gör ett slag- eller krigsämne till ett källbelagt underlag, manus, animerade kartor, berättarröst och videoprojekt.", "Animationsmotor för förklarande videor i matematik och naturvetenskap: ekvationer, kurvor och former.", "Välj en av 99 visuella stilar, ge din berättelse, så skapar agenten en kortfilm i kod.", "Fysikbibliotek för 3D-scener och spel på webben: stela kroppar, kollisioner och gravitation.", "Pedagogiskt C++- och CUDA-projekt som bygger en liten GPT-liknande språkmodell från grunden."]}, "el": {"t": "Πρόσθετα", "soon": "Σύντομα", "ready": "Διαθέσιμο", "open": "Άνοιγμα ▸", "none": "Δεν υπάρχουν ακόμη πρόσθετα.", "n": ["Στούντιο πολεμικών ντοκιμαντέρ", "Manim: μαθηματικά κινούμενα σχέδια", "Lemo-Opuscar: 99 στυλ ταινιών", "React Three Rapier: φυσική 3D", "charGPT: χτίσε ένα LLM από το μηδέν"], "d": ["Μετατρέπει ένα θέμα μάχης ή πολέμου σε τεκμηριωμένο φάκελο, σενάριο, κινούμενους χάρτες, αφήγηση και βίντεο.", "Μηχανή κίνησης για βίντεο εξήγησης μαθηματικών και επιστημών: εξισώσεις, καμπύλες και σχήματα.", "Διάλεξε ένα από 99 οπτικά στυλ, δώσε την ιστορία σου και ο πράκτορας φτιάχνει ταινία μικρού μήκους με κώδικα.", "Βιβλιοθήκη φυσικής για 3D σκηνές και παιχνίδια στο web: στερεά σώματα, συγκρούσεις και βαρύτητα.", "Εκπαιδευτικό έργο C++ και CUDA που χτίζει από το μηδέν ένα μικρό γλωσσικό μοντέλο τύπου GPT."]}, "he": {"t": "תוספים", "soon": "בקרוב", "ready": "זמין", "open": "פתח ▸", "none": "אין עדיין תוספים.", "n": ["סטודיו לסרטי תיעוד מלחמתיים", "Manim: אנימציות מתמטיקה", "Lemo-Opuscar: ‏99 סגנונות סרט", "React Three Rapier: פיזיקה תלת־ממדית", "charGPT: בניית LLM מאפס"], "d": ["הופך נושא של קרב או מלחמה לתיק מחקר מבוסס מקורות, תסריט, מפות מונפשות, הקראה ופרויקט וידאו.", "מנוע אנימציה לסרטוני הסבר במתמטיקה ומדעים: משוואות, עקומות וצורות.", "בחרו אחד מ־99 סגנונות חזותיים, תנו את הסיפור, והסוכן יצור סרט קצר בקוד.", "ספריית פיזיקה לסצנות ומשחקים תלת־ממדיים באינטרנט: גופים קשיחים, התנגשויות וכבידה.", "פרויקט לימודי ב־C++ וב־CUDA הבונה מאפס מודל שפה קטן בסגנון GPT."]}};
+(function(){var ix={wardoc:0,manim:1,opuscar:2,r3rapier:3,chargpt:4};for(var l in XL){var o=XL[l];UI[l]={t:o.t,soon:o.soon,ready:o.ready,open:o.open,none:o.none};PLUGINS.forEach(function(p){p.n[l]=o.n[ix[p.id]];p.d[l]=o.d[ix[p.id]]})}})();
+function lg(){try{var l=localStorage.getItem("codeai-lang");if(l&&UI[l])return l}catch(e){}return "en"}
 function $(i){return document.getElementById(i)}
 function render(){var l=lg(),u=UI[l],box=$("plList");$("plTitle").textContent=u.t;box.textContent="";
  if(!PLUGINS.length){box.textContent=u.none;return}
  PLUGINS.forEach(function(p){var c=document.createElement("div");c.className="pc";
   var t=document.createElement("button");t.type="button";t.className="pt plugin-toggle";t.setAttribute("aria-expanded","false");
-  var n=document.createElement("span");n.className="pn";n.textContent=p.n.en;
-  var b=document.createElement("span");b.className="pb";b.textContent=u[p.status]||u.soon;
+  var n=document.createElement("span");n.className="pn";n.textContent=p.n[l]||p.n.en;
+  var b=document.createElement("span");b.className="pb";var rd=window.ersoubTools&&window.ersoubTools.has(p.id);b.textContent=rd?u.ready:(u[p.status]||u.soon);
   var arrow=document.createElement("span");arrow.className="plugin-arrow";arrow.textContent="＋";arrow.setAttribute("aria-hidden","true");
   t.appendChild(n);t.appendChild(b);t.appendChild(arrow);
-  var d=document.createElement("div");d.className="pd";d.textContent=p.d.en;d.hidden=true;
+  var d=document.createElement("div");d.className="pd";d.textContent=p.d[l]||p.d.en;d.hidden=true;
+  if(rd){var ob=document.createElement("button");ob.type="button";ob.className="tb";ob.textContent=u.open||"Open ▸";ob.style.cssText="display:block;margin-top:8px;padding:7px 14px;border-radius:10px;border:1px solid var(--border);background:var(--user);color:var(--text);cursor:pointer;font:inherit";ob.onclick=function(){$("plBg").className="";window.ersoubTools.open(p.id)};d.appendChild(ob)}
   t.onclick=function(){var open=d.hidden;d.hidden=!open;t.setAttribute("aria-expanded",String(open));arrow.textContent=open?"−":"＋";};
   c.appendChild(t);c.appendChild(d);box.appendChild(c)})}
-function setLabel(){var s=document.querySelector("#plBtn span");if(s)s.textContent="Plugins"}
+function setLabel(){var s=document.querySelector("#plBtn span");if(s)s.textContent=UI[lg()].t}
 function init(){var img=$("imgBtn");if(!img)return;
  var b=document.createElement("button");b.type="button";b.className="sact";b.id="plBtn";
  b.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3H5a2 2 0 00-2 2v5h2a2 2 0 110 4H3v5a2 2 0 002 2h5v-2a2 2 0 114 0v2h5a2 2 0 002-2v-5h-2a2 2 0 110-4h2V5a2 2 0 00-2-2h-5v2a2 2 0 11-4 0z"/></svg><span></span>';
  img.parentNode.appendChild(b);setLabel();
- b.onclick=function(){render();$("plBg").className="on";document.body.classList.remove("hist")};
+ try{new MutationObserver(setLabel).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]})}catch(e){}
+ b.onclick=function(){setLabel();render();$("plBg").className="on";document.body.classList.remove("hist")};
  $("plX").onclick=function(){$("plBg").className=""};
  $("plBg").onclick=function(e){if(e.target===this)this.className=""};
  var lb=$("langBtn");if(lb)lb.addEventListener("click",function(){setTimeout(setLabel,300)});
