@@ -177,16 +177,39 @@ function detectWide(s, lang4) {
   if (bs < 2 && words.length > 3) return lang4;
   return (best === "en" || best === "fr") ? lang4 : best;
 }
-const GREET_X = {
-  es: ["¡Hola! 👋 Soy **ersoub**, desarrollado por el estudio " + COMPANY + ". ¿En qué puedo ayudarte hoy?", /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias)(\s|$|[!.,?¿¡])/i],
-  de: ["Hallo! 👋 Ich bin **ersoub**, entwickelt vom Studio " + COMPANY + ". Wie kann ich dir heute helfen?", /^(hallo|guten (morgen|tag|abend)|danke)(\s|$|[!.,?])/i],
-  it: ["Ciao! 👋 Sono **ersoub**, sviluppato dallo studio " + COMPANY + ". Come posso aiutarti oggi?", /^(ciao|buongiorno|buonasera|grazie)(\s|$|[!.,?])/i],
-  pt: ["Olá! 👋 Eu sou o **ersoub**, desenvolvido pelo estúdio " + COMPANY + ". Como posso ajudar hoje?", /^(olá|ola|bom dia|boa tarde|boa noite|obrigado|obrigada)(\s|$|[!.,?])/i],
-  ru: ["Здравствуйте! 👋 Я **ersoub**, разработан студией " + COMPANY + ". Чем могу помочь сегодня?", /^(привет|здравствуй|здравствуйте|добрый день|спасибо)(\s|$|[!.,?])/i],
-  tr: ["Merhaba! 👋 Ben **ersoub**, " + COMPANY + " stüdyosu tarafından geliştirildim. Bugün sana nasıl yardımcı olabilirim?", /^(merhaba|selam|günaydın|teşekkürler)(\s|$|[!.,?])/i],
-  ja: ["こんにちは！👋 私は **ersoub** です。" + COMPANY + " スタジオが開発しました。今日は何をお手伝いしましょうか？", /^(こんにちは|こんばんは|おはよう|ありがとう)/],
-  ko: ["안녕하세요! 👋 저는 **ersoub**입니다. " + COMPANY + " 스튜디오에서 개발했습니다. 오늘 무엇을 도와드릴까요?", /^(안녕|감사합니다|고마워)/]
+const LANGX = {
+  es: { greet: "¡Hola! 👋 Soy **ersoub**, desarrollado por el estudio " + COMPANY + ". ¿En qué puedo ayudarte hoy?", thanks: ["¡De nada! 😊", "Con mucho gusto 🌟"], bye: ["¡Hasta luego! 👋", "Cuídate, vuelve cuando quieras 🌸"], none: "No estoy seguro de eso y prefiero no inventar. Prueba con otras palabras 🔎", open: "En resumen: ", gate: false, hi: /^(hola|buenas|buenos días|buenas tardes|buenas noches)/i, thx: /^(gracias|muchas gracias)/i, by: /^(adiós|adios|hasta luego|hasta pronto|chao)/i },
+  de: { greet: "Hallo! 👋 Ich bin **ersoub**, entwickelt vom Studio " + COMPANY + ". Wie kann ich dir heute helfen?", thanks: ["Gern geschehen! 😊", "Immer gerne 🌟"], bye: ["Auf Wiedersehen! 👋", "Bis bald 🌸"], none: "Da bin ich nicht sicher, und ich möchte nichts erfinden. Versuche es mit anderen Worten 🔎", open: "Kurz gesagt: ", gate: false, hi: /^(hallo|guten (morgen|tag|abend)|servus|moin)/i, thx: /^(danke|vielen dank)/i, by: /^(tschüss|tschuss|auf wiedersehen|bis bald)/i },
+  it: { greet: "Ciao! 👋 Sono **ersoub**, sviluppato dallo studio " + COMPANY + ". Come posso aiutarti oggi?", thanks: ["Prego! 😊", "Con piacere 🌟"], bye: ["Arrivederci! 👋", "A presto 🌸"], none: "Non ne sono sicuro e preferisco non inventare. Prova con altre parole 🔎", open: "In breve: ", gate: false, hi: /^(ciao|buongiorno|buonasera|salve)/i, thx: /^(grazie|mille grazie)/i, by: /^(arrivederci|a presto|addio)/i },
+  pt: { greet: "Olá! 👋 Eu sou o **ersoub**, desenvolvido pelo estúdio " + COMPANY + ". Como posso ajudar hoje?", thanks: ["De nada! 😊", "Com prazer 🌟"], bye: ["Até logo! 👋", "Até breve 🌸"], none: "Não tenho certeza e prefiro não inventar. Tente com outras palavras 🔎", open: "Em resumo: ", gate: false, hi: /^(olá|ola|oi|bom dia|boa tarde|boa noite)/i, thx: /^(obrigado|obrigada|valeu)/i, by: /^(tchau|adeus|até logo|ate logo)/i },
+  ru: { greet: "Здравствуйте! 👋 Я **ersoub**, разработан студией " + COMPANY + ". Чем могу помочь сегодня?", thanks: ["Пожалуйста! 😊", "Всегда рад помочь 🌟"], bye: ["До свидания! 👋", "До встречи 🌸"], none: "Я не уверен и не хочу гадать. Попробуйте переформулировать вопрос 🔎", open: "Кратко: ", gate: false, hi: /^(привет|здравствуй|здравствуйте|добрый день|доброе утро|добрый вечер)/i, thx: /^(спасибо|благодарю)/i, by: /^(до свидания|пока|до встречи)/i },
+  tr: { greet: "Merhaba! 👋 Ben **ersoub**, " + COMPANY + " stüdyosu tarafından geliştirildim. Bugün sana nasıl yardımcı olabilirim?", thanks: ["Rica ederim! 😊", "Her zaman 🌟"], bye: ["Hoşça kal! 👋", "Görüşürüz 🌸"], none: "Emin değilim ve tahmin etmek istemiyorum. Soruyu başka kelimelerle dene 🔎", open: "Kısaca: ", gate: false, hi: /^(merhaba|selam|günaydın|iyi akşamlar)/i, thx: /^(teşekkürler|teşekkür ederim|sağ ol|sağol)/i, by: /^(hoşça kal|güle güle|görüşürüz)/i },
+  ja: { greet: "こんにちは！👋 私は **ersoub** です。" + COMPANY + " スタジオが開発しました。今日は何をお手伝いしましょうか？", thanks: ["どういたしまして！😊", "いつでもどうぞ 🌟"], bye: ["さようなら！👋", "またね 🌸"], none: "確かな答えが見つかりませんでした。推測はしたくありません。別の言葉で試してください 🔎", open: "要点：", gate: false, hi: /^(こんにちは|こんばんは|おはよう|はじめまして)/, thx: /^(ありがとう|どうも)/, by: /^(さようなら|またね|じゃあね)/ },
+  ko: { greet: "안녕하세요! 👋 저는 **ersoub**입니다. " + COMPANY + " 스튜디오에서 개발했습니다. 오늘 무엇을 도와드릴까요?", thanks: ["천만에요! 😊", "언제든지요 🌟"], bye: ["안녕히 가세요! 👋", "또 만나요 🌸"], none: "확실하지 않아서 추측하고 싶지 않습니다. 다른 표현으로 다시 물어봐 주세요 🔎", open: "요약하면: ", gate: false, hi: /^(안녕|반갑)/, thx: /^(감사합니다|고마워|고맙습니다)/, by: /^(안녕히|잘 가|또 봐)/ },
+  hi: { greet: "नमस्ते! 👋 मैं **ersoub** हूँ, जिसे " + COMPANY + " स्टूडियो ने बनाया है। आज मैं आपकी कैसे मदद कर सकता हूँ?", thanks: ["आपका स्वागत है! 😊", "कभी भी 🌟"], bye: ["फिर मिलेंगे! 👋", "अलविदा 🌸"], none: "मुझे इसका पक्का जवाब नहीं पता, और मैं अंदाज़ा नहीं लगाना चाहता। कृपया दूसरे शब्दों में पूछें 🔎", open: "संक्षेप में: ", gate: false, hi: /^(नमस्ते|नमस्कार|हैलो|हेलो)/, thx: /^(धन्यवाद|शुक्रिया)/, by: /^(अलविदा|फिर मिलेंगे|टाटा)/ },
+  id: { greet: "Halo! 👋 Saya **ersoub**, dikembangkan oleh studio " + COMPANY + ". Apa yang bisa saya bantu hari ini?", thanks: ["Sama-sama! 😊", "Dengan senang hati 🌟"], bye: ["Sampai jumpa! 👋", "Sampai nanti 🌸"], none: "Saya tidak yakin dan tidak mau menebak. Coba gunakan kata lain 🔎", open: "Singkatnya: ", gate: false, hi: /^(halo|hai|selamat (pagi|siang|sore))/i, thx: /^(terima kasih|makasih)/i, by: /^(sampai jumpa|dadah|selamat tinggal)/i },
+  nl: { greet: "Hallo! 👋 Ik ben **ersoub**, ontwikkeld door studio " + COMPANY + ". Waarmee kan ik je vandaag helpen?", thanks: ["Graag gedaan! 😊", "Altijd 🌟"], bye: ["Tot ziens! 👋", "Tot snel 🌸"], none: "Ik weet het niet zeker en wil niet gokken. Probeer het met andere woorden 🔎", open: "Kort gezegd: ", gate: false, hi: /^(hallo|hoi|goedemorgen|goedemiddag|goedenavond)/i, thx: /^(dank je|bedankt|dankjewel|dank u)/i, by: /^(tot ziens|doei)/i },
+  pl: { greet: "Cześć! 👋 Jestem **ersoub**, stworzony przez studio " + COMPANY + ". W czym mogę dziś pomóc?", thanks: ["Proszę bardzo! 😊", "Zawsze chętnie 🌟"], bye: ["Do widzenia! 👋", "Do zobaczenia 🌸"], none: "Nie jestem pewien i nie chcę zgadywać. Spróbuj innymi słowami 🔎", open: "W skrócie: ", gate: false, hi: /^(cześć|czesc|witaj|dzień dobry|dobry wieczór)/i, thx: /^(dziękuję|dziekuje|dzięki)/i, by: /^(do widzenia|pa pa|na razie)/i },
+  vi: { greet: "Xin chào! 👋 Tôi là **ersoub**, được phát triển bởi studio " + COMPANY + ". Hôm nay tôi có thể giúp gì cho bạn?", thanks: ["Không có gì! 😊", "Rất vui được giúp 🌟"], bye: ["Tạm biệt! 👋", "Hẹn gặp lại 🌸"], none: "Tôi không chắc và không muốn đoán bừa. Hãy thử diễn đạt khác 🔎", open: "Tóm lại: ", gate: false, hi: /^(xin chào|chào|alo)/i, thx: /^(cảm ơn|cám ơn)/i, by: /^(tạm biệt|hẹn gặp lại)/i },
+  th: { greet: "สวัสดี! 👋 ฉันคือ **ersoub** พัฒนาโดยสตูดิโอ " + COMPANY + " วันนี้ให้ช่วยอะไรดี?", thanks: ["ยินดีเสมอ 😊", "ไม่เป็นไร 🌟"], bye: ["แล้วพบกันใหม่ 👋", "ลาก่อน 🌸"], none: "ฉันไม่แน่ใจและไม่อยากเดา ลองถามด้วยคำอื่นดูนะ 🔎", open: "สรุปสั้น ๆ: ", gate: false, hi: /^(สวัสดี)/, thx: /^(ขอบคุณ)/, by: /^(ลาก่อน|แล้วพบกัน)/ },
+  fa: { greet: "سلام! 👋 من **ersoub** هستم و استودیو " + COMPANY + " مرا ساخته است. امروز چطور می‌توانم کمکتان کنم؟", thanks: ["خواهش می‌کنم! 😊", "همیشه در خدمتم 🌟"], bye: ["خداحافظ! 👋", "به امید دیدار 🌸"], none: "مطمئن نیستم و نمی‌خواهم حدس بزنم. لطفاً با کلمات دیگری بپرسید 🔎", open: "به طور خلاصه: ", gate: true, hi: /^(سلام|درود)/, thx: /^(ممنون|متشکرم|مرسی|سپاس)/, by: /^(خداحافظ|بدرود)/ },
+  ur: { greet: "السلام علیکم! 👋 میں **ersoub** ہوں، جسے اسٹوڈیو " + COMPANY + " نے بنایا ہے۔ آج میں آپ کی کیسے مدد کر سکتا ہوں؟", thanks: ["کوئی بات نہیں! 😊", "ہمیشہ حاضر ہوں 🌟"], bye: ["خدا حافظ! 👋", "پھر ملیں گے 🌸"], none: "مجھے یقین نہیں ہے اور میں اندازہ نہیں لگانا چاہتا۔ براہِ کرم دوسرے الفاظ میں پوچھیں 🔎", open: "مختصراً: ", gate: true, hi: /^(السلام علیکم|ہیلو|آداب)/, thx: /^(شکریہ|مہربانی)/, by: /^(خدا حافظ|الوداع)/ },
+  bn: { greet: "হ্যালো! 👋 আমি **ersoub**, স্টুডিও " + COMPANY + " আমাকে তৈরি করেছে। আজ আপনাকে কীভাবে সাহায্য করতে পারি?", thanks: ["আপনাকে স্বাগতম! 😊", "সবসময় 🌟"], bye: ["বিদায়! 👋", "আবার দেখা হবে 🌸"], none: "আমি নিশ্চিত নই এবং অনুমান করতে চাই না। অন্য শব্দে জিজ্ঞাসা করুন 🔎", open: "সংক্ষেপে: ", gate: false, hi: /^(হ্যালো|নমস্কার|আসসালামু)/, thx: /^(ধন্যবাদ)/, by: /^(বিদায়|আবার দেখা হবে)/ },
+  sv: { greet: "Hej! 👋 Jag är **ersoub**, utvecklad av studion " + COMPANY + ". Hur kan jag hjälpa dig idag?", thanks: ["Varsågod! 😊", "Alltid 🌟"], bye: ["Hej då! 👋", "Vi ses 🌸"], none: "Jag är inte säker och vill inte gissa. Försök med andra ord 🔎", open: "Kort sagt: ", gate: false, hi: /^(hej|tjena|god morgon|god kväll)/i, thx: /^(tack)/i, by: /^(hej då|vi ses)/i },
+  el: { greet: "Γεια σου! 👋 Είμαι το **ersoub**, δημιουργήθηκα από το στούντιο " + COMPANY + ". Πώς μπορώ να βοηθήσω σήμερα;", thanks: ["Παρακαλώ! 😊", "Πάντα 🌟"], bye: ["Αντίο! 👋", "Τα λέμε 🌸"], none: "Δεν είμαι σίγουρος και δεν θέλω να μαντέψω. Δοκίμασε με άλλες λέξεις 🔎", open: "Με λίγα λόγια: ", gate: false, hi: /^(γεια|γειά|καλημέρα|καλησπέρα)/i, thx: /^(ευχαριστώ)/i, by: /^(αντίο|τα λέμε)/i },
+  he: { greet: "שלום! 👋 אני **ersoub**, פותחתי על ידי סטודיו " + COMPANY + ". איך אפשר לעזור לך היום?", thanks: ["בבקשה! 😊", "תמיד 🌟"], bye: ["להתראות! 👋", "נתראה 🌸"], none: "אני לא בטוח ולא רוצה לנחש. נסו לנסח אחרת 🔎", open: "בקצרה: ", gate: false, hi: /^(שלום|היי|בוקר טוב|ערב טוב)/, thx: /^(תודה)/, by: /^(להתראות|ביי)/ },
 };
+function foreignTalk(q, wl) {
+  const t = q.replace(/[؟?!.،,¿¡。！？]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || t.length > 40) return null;
+  for (const key of ["by", "thx", "hi"]) {
+    for (const k in LANGX) {
+      const L = LANGX[k]; if (L.gate && wl !== k) continue;
+      if (L[key].test(t)) return key === "hi" ? L.greet : pick(key === "thx" ? L.thanks : L.bye, "fx" + key + k);
+    }
+  }
+  return null;
+}
 const NONE_WIDE = "I couldn't find a reliable answer in this language's Wikipedia. Try another phrasing, or ask in Arabic, English, French or Chinese. (My own phrases are in those four languages; for other languages I answer from Wikipedia.)";
 const HELLO = /^(مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين|هلا|سلام|السلام عليكم|صباح الخير|مساء الخير|شكرا|شكراً|hello|hi|hey|thanks|thank you|good (morning|evening)|bonjour|salut|merci|coucou|你好|您好|谢谢)(\s|$|[!.,؟?،])/i;
 const SMALLTALK = /(كيف حالك|كيف الحال|شلونك|اخبارك|أخبارك|how are you|what'?s up|ça va|comment (vas-tu|allez-vous)|你好吗)/i;
@@ -218,7 +241,7 @@ function canned(b) {
   if (_q.length <= 80 && IDENT2.test(_q)) return WHOAMI[_p.lang];
   if (_q.length <= 60 && IDENT.test(_q.replace(/[؟?!.،,]/g, " ").trim())) return WHOAMI[_p.lang];
   if (_q.length <= 50 && HOW.test(_q)) return HOW_R[_p.lang];
-  { const gx = GREET_X[_p.wl]; if (gx && _q.length <= 40 && gx[1].test(_q)) return gx[0]; }
+  { const ft = foreignTalk(_q, _p.wl); if (ft) return ft; }
   { const st = smalltalk(_q, _p.lang); if (st) return st; }
   if (_q.length <= 40 && (HELLO.test(_q) || SMALLTALK.test(_q))) return pick(PH.greet[_p.lang] || PH.greet.ar, "greet" + _p.lang);
   return null;
@@ -247,7 +270,43 @@ function agrees(a, b) {
   let n = 0; for (const w of new Set(sb)) if (sa.has(w)) n++;
   return n >= 2;
 }
+// ---- light text-quality filter (idea from FineWeb/C4/Gopher heuristics): drop junk before showing an extract ----
+function cleanExtract(ex) {
+  const seen = new Set(), keep = [];
+  for (let line of String(ex).split(/\n+/)) {
+    line = line.replace(/\{\{[^}]*\}\}|\[\d+\]|<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+    if (!line) continue;
+    const letters = (line.match(/\p{L}/gu) || []).length;
+    if (letters / line.length < 0.5) continue;            // mostly symbols/numbers
+    if (/lorem ipsum|javascript|cookies?\b/i.test(line)) continue; // web boilerplate
+    const key = line.toLowerCase();
+    if (seen.has(key)) continue;                          // repeated line
+    seen.add(key); keep.push(line);
+  }
+  return keep.join(" ") || String(ex);
+}
+// privacy (idea from FineWeb's PII step): never send emails, IPs or long numbers to Wikipedia/DuckDuckGo
+function scrubPII(t) {
+  return String(t).replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, " ").replace(/\b\d{1,3}(\.\d{1,3}){3}\b/g, " ")
+    .replace(/https?:\/\/\S+/g, " ").replace(/\d{9,}/g, " ").replace(/\s+/g, " ").trim();
+}
+// Gopher/C4-style sanity check: reject extracts that are too short, too repetitive or not real prose
+function qualityOk(ex) {
+  const t = String(ex).replace(/\s+/g, " ").trim();
+  const cjk = (t.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g) || []).length > t.length * 0.3;
+  const words = t.split(" ").filter(Boolean);
+  if (!cjk) {
+    if (words.length < 8) return false;
+    if (new Set(words.map(w => w.toLowerCase())).size / words.length < 0.35) return false;   // heavy repetition
+    const avg = t.replace(/\s/g, "").length / words.length;
+    if (avg < 2 || avg > 18) return false;                                                  // gibberish / glued text
+  } else if (t.length < 20) return false;
+  const lines = String(ex).split(/\n+/).filter(x => x.trim());
+  if (lines.length > 3 && new Set(lines).size / lines.length < 0.7) return false;           // duplicate lines
+  return true;
+}
 function brief(ex, max = 380) {
+  ex = cleanExtract(ex);
   const parts = ex.replace(/\s+/g, " ").match(/[^.؟?!۔。]+[.؟?!۔。]?/g) || [ex];
   let out = ""; for (const p of parts) { if ((out + p).length > max && out) break; out += p; if (out.length >= 160) break; }
   return out.trim() || ex.slice(0, max);
@@ -288,7 +347,8 @@ function compose(query, title, extract, lang, study) {
 async function answerFull(b) {
   const agent = String(b.agent || "tutor");
   if (agent !== "tutor") return { text: agent === "test" ? "ok" : "n/a" };
-  const { lang, wl, query, q: rawQ } = prepare(b);
+  const { lang, wl, query: query0, q: rawQ } = prepare(b);
+  const query = scrubPII(query0) || query0;
   const FOREIGN = !["ar", "en", "fr", "zh"].includes(wl);
   { const c = canned(b); if (c) return { text: c, silent: true }; }
   const [s, d] = await Promise.all([
@@ -300,17 +360,17 @@ async function answerFull(b) {
   for (const hit of hits) {
     const w = await getJson(`https://${wl}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`);
     const ex = w && typeof w.extract === "string" ? w.extract.trim() : "";
-    if (!ex || ex.length < 40 || (w.type && /disambiguation/i.test(w.type))) continue;
+    if (!ex || ex.length < 40 || !qualityOk(ex) || (w.type && /disambiguation/i.test(w.type))) continue;
     if (!relevant(query, hit.title + " " + ex.slice(0, 300))) continue;   // some keyword of the question must appear in the page
     const fit = titleFits(query, w.title || hit.title);
     const second = ddg ? agrees(ex.slice(0, 400), ddg) : false;
     if (!fit && !second) continue;                                  // not verified -> never shown
     const u = w.content_urls && w.content_urls.desktop && w.content_urls.desktop.page;
-    return { text: FOREIGN ? brief(ex, 520) : compose(rawQ, w.title || hit.title, ex, lang, String(b.mode || "") === "study"), learn: !FOREIGN, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
+    return { text: FOREIGN ? (LANGX[wl] ? LANGX[wl].open : "") + brief(ex, 520) : compose(rawQ, w.title || hit.title, ex, lang, String(b.mode || "") === "study"), learn: !FOREIGN, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
   }
   if (ddg && titleFits(query, d.Heading || "") && relevant(query, (d.Heading || "") + " " + ddg.slice(0, 200)))
     return { text: compose(rawQ, d.Heading || "", ddg, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
-  return { text: FOREIGN ? NONE_WIDE : pick(PH.none[lang] || PH.none.ar, "none" + lang), silent: true };
+  return { text: FOREIGN ? (LANGX[wl] ? LANGX[wl].none : NONE_WIDE) : pick(PH.none[lang] || PH.none.ar, "none" + lang), silent: true };
 }
 async function answer(b) { return (await answerFull(b)).text; }
 
@@ -416,7 +476,7 @@ function qaNorm(t) {
   return String(t || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
     .replace(/[^\p{L}\p{N}\s+]/gu, " ").replace(/\s+/g, " ").trim();
 }
-const QA_STOP = new Set(["ما", "هو", "هي", "ماهو", "ماهي", "يا", "لي", "لك", "من", "في", "هل"]);
+const QA_STOP = new Set(["ما", "هو", "هي", "ماهو", "ماهي", "يا", "لي", "لك", "في", "هل"]);
 function qaTok(t) { return qaNorm(t).split(" ").filter(w => w && !QA_STOP.has(w)).map(w => w.length > 3 && w.startsWith("ال") ? w.slice(2) : w); }
 try {
   QA = JSON.parse(fs.readFileSync(QA_FILE, "utf8")).map(e => ({ a: e.a, qs: e.q.map(qaTok).filter(x => x.length), last: -1 }));
@@ -456,7 +516,7 @@ const hits = new Map();
 function limited(ip) {
   const now = Date.now(), a = (hits.get(ip) || []).filter(x => now - x < 60000);
   a.push(now); hits.set(ip, a); if (hits.size > 5000) hits.clear();
-  return a.length > 40;
+  return a.length > (Number(process.env.RATE_LIMIT) || 40);
 }
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" };
 const PAGE = path.join(__dirname, "index.html");
