@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="/favicon.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script>try{localStorage.setItem("codeai-lang","en")}catch(e){}</script>
+<script>try{if(!localStorage.getItem("codeai-lang"))localStorage.setItem("codeai-lang","en")}catch(e){}</script>
 <title>ersoub - Learning and Creativity Assistant</title>
 <style>
 :root{--bg:#fff;--card:#fff;--text:#000;--muted:#555;--brand:#000;--brand-text:#fff;--user:#ececec;--border:#ccc;--code:#000;--code-text:#fff;
@@ -948,8 +948,8 @@ function sess(){try{return JSON.parse(localStorage.getItem(KEY)||"null")}catch(e
 function $(i){return document.getElementById(i)}
 function draw(){var t=tx(),a=$("acct");if(!CFG||!a)return;a.className="on";var s=sess();
  var nm=s&&s.email?(s.name||s.email.split("@")[0]):"";
- a.innerHTML=s&&s.email?'<div class="who"><span class="av"></span><span class="nm"></span></div><button type="button" id="aOut"></button>':'<button type="button" id="aIn"></button>';
- if(s&&s.email){a.querySelector(".av").textContent=(Array.from(nm)[0]||"?").toUpperCase();a.querySelector(".nm").textContent=nm;$("aOut").textContent=t.out;$("aOut").onclick=out}else{$("aIn").textContent=t.in+" / "+t.up;$("aIn").onclick=function(){open("in")}}}
+ a.innerHTML=s&&s.email?'<div class="who" id="aOut" role="button" tabindex="0"><span class="av"></span><span class="nm"></span><span class="chev" aria-hidden="true">▾</span></div>':'<div class="lrow"><button type="button" id="aIn"></button><button type="button" id="aChev" class="chevb" aria-label="menu">▾</button></div>';
+ if(s&&s.email){a.querySelector(".av").textContent=(Array.from(nm)[0]||"?").toUpperCase();var ob=$("aOut"),nn=a.querySelector(".nm");nn.textContent=nm;nn.setAttribute("dir","auto");nn.style.unicodeBidi="plaintext";ob.style.cssText="cursor:pointer;margin:0";ob.onclick=function(){window.ersoubMenu&&window.ersoubMenu(ob)};ob.onkeydown=function(e){if(e.key==="Enter")ob.onclick()}}else{$("aIn").textContent=t.in+" / "+t.up;$("aIn").onclick=function(){open("in")};$("aChev").onclick=function(){window.ersoubMenu&&window.ersoubMenu($("aChev"))}}}
 function open(m){mode=m;var t=tx();$("aTitle").textContent=mode==="in"?t.in:t.up;$("aEm").placeholder=t.em;$("aNm").placeholder=t.nm;$("aNm").style.display=mode==="up"?"block":"none";$("aPw").placeholder=t.pw;$("aGo").textContent=mode==="in"?t.in:t.up;$("aSw").textContent=mode==="in"?t.to_up:t.to_in;$("aX").textContent=t.cl;$("authMsg").textContent="";$("authBg").className="on"}
 function close(){$("authBg").className=""}
 function call(path,body,tok){return fetch(CFG.url+"/auth/v1/"+path,{method:"POST",headers:{"apikey":CFG.key,"Content-Type":"application/json","Authorization":"Bearer "+(tok||CFG.key)},body:JSON.stringify(body||{})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){return{ok:r.ok,j:j}})})}
@@ -960,6 +960,7 @@ function go(){var t=tx(),em=$("aEm").value.trim(),pw=$("aPw").value;if(!em||pw.l
  else{call("token?grant_type=password",{email:em,password:pw}).then(function(r){if(!r.ok||!r.j.access_token){$("authMsg").textContent=(r.j&&(r.j.msg||r.j.error_description))||t.bad;return}save(r.j)}).catch(function(){$("authMsg").textContent=t.bad})}}
 function save(j){try{localStorage.setItem(KEY,JSON.stringify({name:((j.user&&j.user.user_metadata&&j.user.user_metadata.name)||$("aNm").value.trim()||""),email:(j.user&&j.user.email)||$("aEm").value.trim(),token:j.access_token,refresh:j.refresh_token}))}catch(e){}close();draw()}
 function out(){var s=sess();try{localStorage.removeItem(KEY)}catch(e){}if(s&&s.token)call("logout",{},s.token).catch(function(){});draw()}
+window.ersoubOut=out;window.ersoubSess=sess;window.ersoubLogin=function(){open("in")};window.ersoubCfg=function(){return CFG};window.ersoubDraw=draw;
 function init(){fetch("/config").then(function(r){return r.json()}).then(function(c){if(!c||!c.url||!c.key)return;CFG=c;
  var side=$("side");side.appendChild($("acct"));
  $("aGo").onclick=go;$("aSw").onclick=function(){open(mode==="in"?"up":"in")};$("aX").onclick=close;$("authBg").onclick=function(e){if(e.target===this)close()};
@@ -996,7 +997,13 @@ var PLUGINS=[
  d:{ar:"مكتبة فيزياء لمشاهد وألعاب الويب ثلاثية الأبعاد، مبنية على محرك Rapier وتعمل مع React Three Fiber: أجسام صلبة وتصادمات وجاذبية.",
     en:"A physics library for 3D web scenes and games, built on the Rapier engine and designed for React Three Fiber: rigid bodies, collisions and gravity.",
     fr:"Bibliothèque de physique pour scènes et jeux 3D web, basée sur le moteur Rapier et conçue pour React Three Fiber : corps rigides, collisions et gravité.",
-    zh:"面向网页 3D 场景和游戏的物理库，基于 Rapier 引擎，配合 React Three Fiber 使用：刚体、碰撞和重力。"}}
+    zh:"面向网页 3D 场景和游戏的物理库，基于 Rapier 引擎，配合 React Three Fiber 使用：刚体、碰撞和重力。"}},
+{id:"chargpt",status:"soon",
+ n:{ar:"charGPT: بناء نموذج لغوي من الصفر",en:"charGPT: build an LLM from scratch",fr:"charGPT : construire un LLM de zéro",zh:"charGPT：从零构建语言模型"},
+ d:{ar:"مشروع تعليمي بلغتي C++ وCUDA يشرح كيف يُبنى نموذج لغوي صغير (بنية GPT) من الصفر، من الرموز والانتباه إلى التدريب والتوليد، مع دليل PDF.",
+    en:"An educational C++ and CUDA project that builds a small GPT-style language model from scratch, from tokens and attention to training and generation, with a PDF guide.",
+    fr:"Projet pédagogique en C++ et CUDA qui construit de zéro un petit modèle de langage de type GPT, des tokens et de l'attention à l'entraînement et à la génération, avec un guide PDF.",
+    zh:"一个 C++ 和 CUDA 教学项目，从零构建小型 GPT 式语言模型：从分词、注意力到训练和生成，附 PDF 指南。"}}
 ];
 var UI={ar:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},en:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},fr:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."},zh:{t:"Plugins",soon:"Coming soon",ready:"Available",none:"No plugins yet."}};
 function lg(){return "en"}
@@ -1023,6 +1030,106 @@ function init(){var img=$("imgBtn");if(!img)return;
  var lb=$("langBtn");if(lb)lb.addEventListener("click",function(){setTimeout(setLabel,300)});
  document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest("#langMenu"))setTimeout(function(){setLabel();if($("plBg").className==="on")render()},300)})}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
+</script>
+<style id="menucss">
+#acct .who{position:relative;padding:6px 8px;border-radius:12px;margin-bottom:0}
+#acct .who:hover{background:#242424}
+#acct .nm{flex:1;min-width:0}
+#acct .chev{margin-inline-start:auto;opacity:.7;font-size:.95rem;flex:none}
+#acct .lrow{display:flex;gap:8px;align-items:center}
+#acct .lrow #aIn{flex:1;width:auto}
+#acct .chevb{width:42px!important;flex:none;padding:0!important}
+#umenu{position:fixed;z-index:97;display:none;min-width:220px;background:#1c1c1c;border:1px solid #333;border-radius:14px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.5);color:var(--text)}
+#umenu.on{display:block}
+#umenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:transparent;border:0;color:inherit;padding:10px 12px;border-radius:10px;font:inherit;font-size:.92rem;cursor:pointer}
+#umenu button:hover{background:#2a2a2a}
+#umenu button[aria-current="true"]{font-weight:700}
+#umenu .sub{display:none;padding:0 0 4px;margin-inline-start:6px}
+#umenu .sub.on{display:block}
+#umenu .sep{height:1px;background:#333;margin:4px 6px}
+#umenu .ar{margin-inline-start:auto;opacity:.6}
+#setBg{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:99;padding:16px}
+#setBg.on{display:flex}
+#setBox{background:#141414;border:1px solid #333;border-radius:20px;width:100%;max-width:640px;height:min(520px,86vh);display:flex;flex-direction:column;color:var(--text);overflow:hidden}
+#setBox .sh{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #2a2a2a}
+#setBox .sh h3{margin:0;font-size:1.1rem}
+#setBox .sx{border:0;background:none;color:inherit;font-size:1.5rem;cursor:pointer;padding:0 6px}
+#setBox .sb{flex:1;display:flex;min-height:0}
+#setBox .sn{width:170px;flex:none;border-inline-end:1px solid #2a2a2a;padding:10px;display:flex;flex-direction:column;gap:6px}
+#setBox .sn button{text-align:start;background:transparent;border:1px solid transparent;color:inherit;padding:11px 12px;border-radius:12px;font:inherit;font-size:.92rem;cursor:pointer}
+#setBox .sn button:hover{background:#222}
+#setBox .sn button.on{background:#f2f2f2;color:#090909}
+#setBox .sp{flex:1;padding:18px;overflow:auto;min-width:0}
+#setBox .sp h4{margin:0 0 12px;font-size:1rem}
+#setBox .big{width:64px;height:64px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.6rem;margin-bottom:14px}
+#setBox label{display:block;font-size:.8rem;opacity:.7;margin:12px 0 6px}
+#setBox input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:12px;border:1px solid #333;background:#0d0d0d;color:inherit;font:inherit}
+#setBox .em{font-size:.92rem;opacity:.85;word-break:break-all}
+#setBox .act{margin-top:14px;padding:10px 18px;border-radius:12px;border:1px solid #444;background:#f2f2f2;color:#090909;font:inherit;font-weight:600;cursor:pointer}
+#setBox .act.ghost{background:transparent;color:inherit}
+#setBox .msg{min-height:1.2em;margin-top:10px;font-size:.85rem;opacity:.85}
+#setBox .cl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#setBox .cl li{display:flex;gap:6px;align-items:center}
+#setBox .cl .ti{flex:1;text-align:start;background:#1a1a1a;border:1px solid #2a2a2a;color:inherit;padding:11px 12px;border-radius:12px;font:inherit;font-size:.9rem;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#setBox .cl .ti:hover{background:#242424}
+#setBox .cl .dx{border:0;background:none;color:inherit;opacity:.6;font-size:1.2rem;cursor:pointer;padding:6px 10px}
+#setBox .cl .dx:hover{opacity:1}
+@media(max-width:560px){#setBox .sb{flex-direction:column}#setBox .sn{width:auto;flex-direction:row;border-inline-end:0;border-bottom:1px solid #2a2a2a}#setBox .sn button{flex:1;text-align:center}}
+</style>
+<div id="umenu"></div><div id="setBg"><div id="setBox"><div class="sh"><h3 id="setT"></h3><button type="button" class="sx" id="setX" aria-label="close">×</button></div><div class="sb"><div class="sn"><button type="button" id="navA"></button><button type="button" id="navC"></button></div><div class="sp" id="setP"></div></div></div></div>
+<script id="menujs">
+(function(){
+var S={
+ar:{lang:"اللغة",set:"الإعدادات",out:"تسجيل الخروج",acc:"الحساب",chats:"جميع المحادثات",name:"الاسم أو اسم مستعار",em:"البريد الإلكتروني",save:"حفظ",ok:"تم حفظ الاسم",bad:"تعذّر الحفظ، حاول مرة أخرى",exp:"انتهت الجلسة، سجّل الدخول من جديد",no:"لم تسجّل الدخول بعد.",in:"تسجيل الدخول / إنشاء حساب",cnt:"محادثة",none:"لا توجد محادثات محفوظة بعد.",delall:"حذف الكل",conf:"حذف جميع المحادثات؟",cout:"تسجيل الخروج؟"},
+en:{lang:"Language",set:"Settings",out:"Sign out",acc:"Account",chats:"All chats",name:"Name or nickname",em:"Email",save:"Save",ok:"Name saved",bad:"Could not save, try again",exp:"Session expired, please sign in again",no:"You are not signed in.",in:"Sign in / Sign up",cnt:"chats",none:"No saved chats yet.",delall:"Delete all",conf:"Delete all chats?",cout:"Sign out?"},
+fr:{lang:"Langue",set:"Paramètres",out:"Se déconnecter",acc:"Compte",chats:"Toutes les discussions",name:"Nom ou pseudo",em:"E-mail",save:"Enregistrer",ok:"Nom enregistré",bad:"Échec, réessaie",exp:"Session expirée, reconnecte-toi",no:"Tu n'es pas connecté.",in:"Connexion / Inscription",cnt:"discussions",none:"Aucune discussion enregistrée.",delall:"Tout supprimer",conf:"Supprimer toutes les discussions ?",cout:"Se déconnecter ?"},
+zh:{lang:"语言",set:"设置",out:"退出登录",acc:"账户",chats:"所有对话",name:"姓名或昵称",em:"邮箱",save:"保存",ok:"已保存名称",bad:"保存失败，请重试",exp:"登录已过期，请重新登录",no:"你还没有登录。",in:"登录 / 注册",cnt:"个对话",none:"还没有保存的对话。",delall:"全部删除",conf:"删除所有对话？",cout:"退出登录？"}
+};
+function $(i){return document.getElementById(i)}
+function lg(){try{var l=localStorage.getItem("codeai-lang");if(S[l])return l}catch(e){}return "en"}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+var anchor=null;
+function closeMenu(){$("umenu").className=""}
+function buildMenu(){var u=S[lg()],m=$("umenu");m.textContent="";var s=window.ersoubSess&&window.ersoubSess();
+ var bl=el("button",null,null);bl.type="button";bl.appendChild(el("span",null,u.lang));bl.appendChild(el("span","ar","▸"));
+ var sub=el("div","sub");
+ try{Object.keys(L).forEach(function(k){var b=el("button",null,L[k].name);b.type="button";b.setAttribute("aria-current",String(k===lang));
+  b.onclick=function(){var bs=document.querySelectorAll("#langMenu button");for(var i=0;i<bs.length;i++){if(bs[i].textContent===L[k].name){bs[i].click();break}}closeMenu()};sub.appendChild(b)})}catch(e){}
+ bl.onclick=function(){sub.className=sub.className==="sub on"?"sub":"sub on"};
+ var bs=el("button","mset");bs.type="button";bs.textContent=u.set;bs.onclick=function(){closeMenu();openSettings("acc")};
+ m.appendChild(bl);m.appendChild(sub);m.appendChild(bs);
+ if(s&&s.email){m.appendChild(el("div","sep"));var bo=el("button","mout",u.out);bo.type="button";bo.onclick=function(){closeMenu();if(confirm(u.cout)&&window.ersoubOut){window.ersoubOut()}};m.appendChild(bo)}}
+window.ersoubMenu=function(a){var m=$("umenu");if(m.className==="on"&&anchor===a){closeMenu();return}anchor=a;buildMenu();m.className="on";
+ var r=a.getBoundingClientRect();m.style.minWidth=Math.max(220,r.width)+"px";var w=m.offsetWidth,h=m.offsetHeight;
+ var left=Math.min(Math.max(8,r.left),innerWidth-w-8);m.style.left=left+"px";m.style.top="auto";m.style.bottom=Math.max(8,innerHeight-r.top+8)+"px";m.style.maxHeight=(r.top-16)+"px";m.style.overflowY="auto"};
+document.addEventListener("click",function(e){var m=$("umenu");if(m.className!=="on")return;if(m.contains(e.target)||(anchor&&anchor.contains(e.target)))return;closeMenu()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeMenu();$("setBg").className=""}});
+var tab="acc";
+function openSettings(t){tab=t||"acc";$("setBg").className="on";render()}
+function render(){var u=S[lg()];$("setT").textContent=u.set;$("navA").textContent=u.acc;$("navC").textContent=u.chats;
+ $("navA").className=tab==="acc"?"on":"";$("navC").className=tab==="chats"?"on":"";var p=$("setP");p.textContent="";
+ if(tab==="acc")renderAcc(p,u);else renderChats(p,u)}
+function renderAcc(p,u){var s=window.ersoubSess&&window.ersoubSess();p.appendChild(el("h4",null,u.acc));
+ if(!s||!s.email){p.appendChild(el("div","em",u.no));var b=el("button","act",u.in);b.type="button";b.onclick=function(){$("setBg").className="";window.ersoubLogin&&window.ersoubLogin()};p.appendChild(b);return}
+ var nm=s.name||s.email.split("@")[0];p.appendChild(el("div","big",(Array.from(nm)[0]||"?").toUpperCase()));
+ p.appendChild(el("label",null,u.name));var inp=el("input");inp.type="text";inp.maxLength=30;inp.value=s.name||"";inp.setAttribute("dir","auto");p.appendChild(inp);
+ p.appendChild(el("label",null,u.em));p.appendChild(el("div","em",s.email));
+ var msg=el("div","msg");var sv=el("button","act",u.save);sv.type="button";p.appendChild(sv);p.appendChild(msg);
+ sv.onclick=function(){var v=inp.value.trim(),c=window.ersoubCfg&&window.ersoubCfg();if(!c){msg.textContent=u.bad;return}
+  fetch(c.url+"/auth/v1/user",{method:"PUT",headers:{"apikey":c.key,"Authorization":"Bearer "+s.token,"Content-Type":"application/json"},body:JSON.stringify({data:{name:v}})})
+  .then(function(r){if(r.status===401||r.status===403){msg.textContent=u.exp;return}if(!r.ok){msg.textContent=u.bad;return}
+   try{var cur=JSON.parse(localStorage.getItem("codeai-auth")||"null");if(cur){cur.name=v;localStorage.setItem("codeai-auth",JSON.stringify(cur))}}catch(e){}
+   window.ersoubDraw&&window.ersoubDraw();render();var m2=$("setP").querySelector(".msg");if(m2)m2.textContent=u.ok}).catch(function(){msg.textContent=u.bad})}}
+function renderChats(p,u){p.appendChild(el("h4",null,u.chats+" ("+saved.length+")"));
+ if(!saved.length){p.appendChild(el("div","em",u.none));return}
+ var ul=el("ul","cl");
+ saved.forEach(function(c){var li=el("li");var b=el("button","ti",c.title);b.type="button";b.setAttribute("dir","auto");b.onclick=function(){$("setBg").className="";openChat(c.id)};
+  var x=el("button","dx","×");x.type="button";x.onclick=function(){saved=saved.filter(function(z){return z.id!==c.id});persist();if(c.id===cur.id)newChat(true);else renderList();render()};li.appendChild(b);li.appendChild(x);ul.appendChild(li)});
+ p.appendChild(ul);var d=el("button","act ghost",u.delall);d.type="button";d.onclick=function(){if(confirm(u.conf)){saved=[];persist();newChat(true);render()}};p.appendChild(d)}
+$("setX").onclick=function(){$("setBg").className=""};
+$("setBg").onclick=function(e){if(e.target===this)this.className=""};
+$("navA").onclick=function(){tab="acc";render()};$("navC").onclick=function(){tab="chats";render()};
 })();
 </script>
 </body>

@@ -28,18 +28,166 @@ const NEED_MODEL = {
   zh: "这个请求需要比我目前能做到的更多代码或更深入的解释。请换个简单点的说法，或要一个现成的游戏（例如“做一个贪吃蛇游戏”），或问一个具体的问题。"
 };
 function prepare(b) {
-  const lang = ["ar", "en", "fr", "zh"].includes(b.lang) ? b.lang : "ar";
+  const uiLang = ["ar", "en", "fr", "zh"].includes(b.lang) ? b.lang : "ar";
   const msgs = Array.isArray(b.messages) ? b.messages : [];
   let q = "";
   for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === "user") { q = String(msgs[i].content || ""); break; }
   const k = q.lastIndexOf("Student message:\n"); if (k >= 0) q = q.slice(k + 17);
   q = q.split("\n\n[Attached")[0].trim().slice(0, 300);
+  let fixed = "";
+  { const fx = fixKb(q); if (fx) { fixed = fx; q = fx; } }
+  const lang = detectLang(q, uiLang);   // the language of the user's message controls the reply
+  const wl = detectWide(q, lang);       // wikipedia language (may be one of ~55 more)
   let query = q.replace(/[؟?!.،,:;"«»()\[\]？！。，、：；]/g, " ");
   if (lang === "zh") query = query.replace(/什么是|是什么|谁是|请解释|解释一下|介绍一下|请问|的/g, "");
   else { const s = new Set(STOP[lang]); query = query.split(/\s+/).filter(w => w && !s.has(w.toLowerCase())).join(" "); }
-  return { lang, q, query: query.trim() || q };
+  return { lang, wl, q, query: query.trim() || q, fixed };
 }
 async function getJson(url) { try { const r = await fetch(url, { headers: UA }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+
+// ---------- language of the message (language-lock) ----------
+function detectLang(s, fallback) {
+  const zh = (s.match(/[一-鿿]/g) || []).length;
+  const words = s.split(/[\s　]+/).filter(Boolean);
+  let ar = 0, la = 0;
+  for (const w of words) { if (/[؀-ۿ]/.test(w)) ar++; else if (/[A-Za-zÀ-ÿ]/.test(w)) la++; }
+  if (zh > 0 && ar === 0) return "zh";
+  if (ar > 0 && (ar >= la || /[\u0600-\u06FF]/.test(words[0] || ""))) return "ar";
+  if (la === 0) return fallback;
+  const fr = (s.match(/[àâçéèêëîïôùûüÿœ]|\b(le|la|les|des|est|que|qui|pour|une|un|je|tu|il|nous|vous|quoi|comment|pourquoi|bonjour|bonsoir|merci|salut|c'est|d'accord|avec|dans|sur|pas|mon|ma|mes|quel|quelle|où|ça)\b/gi) || []).length;
+  const en = (s.match(/\b(the|is|are|what|how|why|who|you|and|of|to|in|for|hello|hi|thanks|please|can|do|does|an|i|my|me|it|this|that|with|about)\b/gi) || []).length;
+  if (fr > en) return "fr";
+  if (en > fr) return "en";
+  return fallback === "fr" ? "fr" : "en";
+}
+// ---------- Arabic typed on an English keyboard ("gl djydv" = "لم يتغير") ----------
+const KBMAP = { q: "ض", w: "ص", e: "ث", r: "ق", t: "ف", y: "غ", u: "ع", i: "ه", o: "خ", p: "ح", "[": "ج", "]": "د", a: "ش", s: "س", d: "ي", f: "ب", g: "ل", h: "ا", j: "ت", k: "ن", l: "م", ";": "ك", "'": "ط", z: "ئ", x: "ء", c: "ؤ", v: "ر", b: "لا", n: "ى", m: "ة", ",": "و", ".": "ز", "/": "ظ", "`": "ذ" };
+const AR_COMMON = new Set(["هل", "ما", "من", "في", "لا", "نعم", "انا", "أنا", "كيف", "اريد", "أريد", "مرحبا", "شكرا", "السلام", "عليكم", "هذا", "هذه", "ماذا", "لماذا", "متى", "اين", "أين", "على", "الى", "إلى", "عن", "مع", "كل", "الله", "اشرح", "اعطني", "لم", "ليس", "يمكن", "يمكنك", "اسم", "اسمك", "صح", "خطأ", "يتغير", "قبل", "بعد", "جدا", "حسنا", "تمام", "وداعا", "مساء", "صباح", "الخير", "النور", "احسنت", "ممتاز", "ارسوب", "اهلا", "أهلا", "اشكرك", "ساعدني", "ماهو", "ما هو", "ماهي", "اصنع", "اكتب", "ترجم", "احسب", "علمني", "فهمت", "افهم", "مشكلة", "الان", "اليوم", "غدا"]);
+function fixKb(s) {
+  if (!s || s.length < 3 || s.length > 300 || !/^[\x20-\x7E]+$/.test(s) || !/[A-Za-z]{2}/.test(s)) return "";
+  const d = [...s.toLowerCase()].map(c => (KBMAP[c] !== undefined ? KBMAP[c] : c)).join("");
+  const toks = d.split(/\s+/).map(t => t.replace(/[؟،.!,;:]/g, ""));
+  const hit = toks.filter(t => AR_COMMON.has(t)).length;
+  return hit >= 1 && (hit >= 2 || toks.length <= 3) ? d : "";
+}
+const FIXED_PREFIX = d => "فهمت أنك تقصد: «" + d + "»\n\n";
+
+// ---------- phrase banks: a different variant each time ----------
+const PH = {
+  greet: {
+    ar: ["مرحباً بك! 👋 أنا **ersoub**، قام بتطويري استوديو " + COMPANY + ". كيف أساعدك اليوم؟", "أهلاً وسهلاً 🌸 أنا **ersoub**، قام بتطويري استوديو " + COMPANY + ". ماذا نتعلم اليوم؟", "أهلاً بك 😊 أنا **ersoub**، قام بتطويري استوديو " + COMPANY + ". هل لديك درس أو سؤال؟", "مرحباً 🌟 أنا **ersoub**، قام بتطويري استوديو " + COMPANY + ". اسألني عن أي موضوع، أو أعطني مسألة لأحلّها."],
+    en: ["Hello! 👋 I'm **ersoub**, developed by the " + COMPANY + " studio. How can I help you today?", "Hi there 😊 I'm **ersoub**, developed by the " + COMPANY + " studio. What shall we learn today?", "Welcome! 🌟 I'm **ersoub**, developed by the " + COMPANY + " studio. Do you have a lesson or a question?", "Hello 🌸 I'm **ersoub**, developed by the " + COMPANY + " studio. Ask me about any topic, or give me a problem to solve."],
+    fr: ["Bonjour ! 👋 Je suis **ersoub**, développé par le studio " + COMPANY + ". Comment puis-je t'aider aujourd'hui ?", "Salut 😊 Je suis **ersoub**, développé par le studio " + COMPANY + ". Qu'allons-nous apprendre aujourd'hui ?", "Bienvenue ! 🌷 Je suis **ersoub**, développé par le studio " + COMPANY + ". Une leçon ou une question ?"],
+    zh: ["你好！👋 我是 **ersoub**，由 " + COMPANY + " 工作室开发。今天我能帮你什么？", "欢迎！😊 我是 **ersoub**，由 " + COMPANY + " 工作室开发。今天我们学点什么？", "你好 🌟 我是 **ersoub**，由 " + COMPANY + " 工作室开发。有功课或问题吗？"]
+  },
+  salam: { ar: ["وعليكم السلام ورحمة الله وبركاته 🌟 كيف أساعدك اليوم؟", "وعليكم السلام ورحمة الله 🌸 أنا **ersoub**، تفضّل بسؤالك."], en: ["Peace be upon you too 🌟 How can I help today?"], fr: ["Et sur vous la paix 🌟 Comment puis-je vous aider ?"], zh: ["也祝你平安 🌟 今天我能帮你什么？"] },
+  morning: { ar: ["صباح النور ☀️ يوم موفّق إن شاء الله. بماذا أساعدك؟", "صباح الخير والسرور 🌸 ماذا نتعلم اليوم؟"], en: ["Good morning ☀️ Hope your day goes well. What can I help with?", "Good morning 🌸 What shall we learn today?"], fr: ["Bonjour ☀️ Belle journée à toi. Je peux t'aider ?", "Bonjour 🌸 Qu'allons-nous apprendre aujourd'hui ?"], zh: ["早上好 ☀️ 祝你今天顺利。需要我帮什么？", "早上好 🌸 今天我们学点什么？"] },
+  evening: { ar: ["مساء النور 🌙 كيف أساعدك؟", "مساء الخير والسرور 🌟 تفضّل بسؤالك."], en: ["Good evening 🌙 How can I help?", "Good evening 🌟 Go ahead and ask."], fr: ["Bonsoir 🌙 Comment puis-je t'aider ?", "Bonsoir 🌟 Je t'écoute."], zh: ["晚上好 🌙 需要我帮什么？", "晚上好 🌟 请说。"] },
+  thanks: { ar: ["العفو، سعيد بمساعدتك 😊", "على الرحب والسعة 🌸", "في أي وقت 🤝", "لا شكر على واجب، بالتوفيق 🌟"], en: ["You're welcome! 😊", "Happy to help 🌟", "Anytime 🤝", "Glad I could help. Good luck 🌸"], fr: ["Avec plaisir ! 😊", "De rien 🌷", "Content d'avoir pu t'aider 🌟"], zh: ["不客气！😊", "很高兴能帮到你 🌟", "随时欢迎 🤝"] },
+  praise: { ar: ["شكراً لك، كلامك يشجعني 😊", "يسعدني ذلك 🌟 هل نتابع؟", "أشكرك 🌸 وأنت أيضاً تتقدم بشكل جيد."], en: ["Thank you, that means a lot 😊", "Glad you liked it 🌟 Shall we continue?", "Thanks 🌸 You're doing well too."], fr: ["Merci, ça me fait plaisir 😊", "Content que ça te plaise 🌟 On continue ?"], zh: ["谢谢你的鼓励 😊", "很高兴你喜欢 🌟 我们继续吗？"] },
+  bye: { ar: ["بالتوفيق 🌟 إلى اللقاء.", "في أمان الله 👋 أتمنى لك يوماً جميلاً 🌸", "إلى اللقاء، وعد متى شئت 😊"], en: ["Good luck! 🌟 See you soon.", "Take care 👋 Have a great day 🌸", "Goodbye, come back anytime 😊"], fr: ["Bonne chance ! 🌟 À bientôt.", "Prends soin de toi 👋 Belle journée 🌸"], zh: ["祝你好运 🌟 再见。", "保重 👋 祝你有美好的一天 🌸"] },
+  ack: { ar: ["تمام 👍 هل لديك سؤال آخر؟", "حسناً 😊 أنا جاهز متى أردت.", "ممتاز، تفضّل بما بعده."], en: ["Okay 👍 Any other question?", "Alright 😊 I'm ready whenever you are.", "Great, what's next?"], fr: ["D'accord 👍 Une autre question ?", "Très bien 😊 Je suis prêt quand tu veux."], zh: ["好的 👍 还有其他问题吗？", "没问题 😊 随时可以继续。"] },
+  confused: { ar: ["لا بأس، هكذا نتعلم 💪 اكتب لي الجزء الذي لم تفهمه وسأشرحه بكلمات أبسط.", "خطوة خطوة 🌱 أخبرني أين توقفت وأعيد الشرح بمثال أسهل.", "لا تقلق 🌟 قل لي أي كلمة أو سطر صعب عليك ونبدأ منه."], en: ["No worries, that's how we learn 💪 Tell me the part that's unclear and I'll explain it more simply.", "One step at a time 🌱 Tell me where you got stuck and I'll try an easier example.", "Don't worry 🌟 Point me to the hard word or line and we'll start there."], fr: ["Pas de souci, c'est comme ça qu'on apprend 💪 Dis-moi quelle partie n'est pas claire et je l'expliquerai plus simplement.", "Une étape à la fois 🌱 Dis-moi où tu bloques."], zh: ["没关系，学习就是这样 💪 告诉我哪部分不清楚，我会用更简单的话解释。", "一步一步来 🌱 告诉我卡在哪里，我换个更简单的例子。"] },
+  none: {
+    ar: ["لا أعرف هذا بشكل مؤكد، ولا أريد أن أخمّن. جرّب صياغة أخرى أو كلمات أدق 🔎", "لم أجد جواباً موثوقاً لهذا السؤال في ويكيبيديا أو الإنترنت. جرّب سؤالاً أوضح أو مصدراً رسمياً.", "لست متأكداً من الجواب، وأفضّل ألا أخترع معلومة. هل يمكنك توضيح قصدك أكثر؟"],
+    en: ["I'm not sure about that, and I don't want to guess. Try rephrasing with more specific words 🔎", "I couldn't find a reliable answer on Wikipedia or the web. An official source may help here.", "I'd rather not make something up. Could you tell me a bit more about what you mean?"],
+    fr: ["Je ne suis pas certain, et je préfère ne pas deviner. Essaie une autre formulation 🔎", "Je n'ai pas trouvé de réponse fiable sur Wikipédia ni sur le web. Une source officielle peut aider.", "Je préfère ne rien inventer. Peux-tu préciser ce que tu veux dire ?"],
+    zh: ["我不太确定，不想随便猜测。请换一种更具体的问法 🔎", "在维基百科和网络上没有找到可靠的答案。官方来源也许能帮到你。", "我不想编造信息。你能再说明一下吗？"]
+  }
+};
+const RE = {
+  salam: /^(السلام\s*عليكم|سلام\s*عليكم)/i,
+  morning: /^(صباح\s*(الخير|النور)|good\s*morning|早上好|早安)/i,
+  evening: /^(مساء\s*(الخير|النور)|good\s*evening|bonsoir|晚上好)/i,
+  thanks: /^(شكرا|شكراً|اشكرك|أشكرك|جزاك\s*الله|مشكور|يعطيك\s*العافية|thanks|thank\s*you|thx|merci|谢谢|多谢|感谢)/i,
+  praise: /^(احسنت|أحسنت|ممتاز|رائع|برافو|great|good\s*job|well\s*done|awesome|bravo|très\s*bien|génial|很棒|真棒|太好了)/i,
+  bye: /^(مع\s*السلامة|وداعا|وداعاً|الى\s*اللقاء|إلى\s*اللقاء|في\s*أمان\s*الله|في\s*امان\s*الله|تصبح\s*على\s*خير|bye|goodbye|see\s*you|good\s*night|au\s*revoir|à\s*bientôt|a\s*bientot|bonne\s*nuit|再见|晚安)/i,
+  ack: /^(تمام|حسنا|حسناً|اوكي|اوك|حاضر|طيب|ok|okay|alright|d'accord|好的|行吧|好吧)(\s|$|[!.,؟?،])/i,
+  confused: /(لم\s*افهم|لم\s*أفهم|لا\s*افهم|لا\s*أفهم|ما\s*فهمت|صعب|i\s*don'?t\s*understand|i'?m\s*confused|too\s*hard|je\s*ne\s*comprends\s*pas|c'est\s*difficile|我不懂|听不懂|看不懂|太难了)/i
+};
+function smalltalk(q, lang) {
+  const t = q.replace(/[؟?!.،,]/g, " ").replace(/\s+/g, " ").trim();
+  if (!t || t.length > 60) return null;
+  for (const k of ["salam", "morning", "evening", "thanks", "praise", "bye", "ack", "confused"]) {
+    if (RE[k].test(t)) { const bank = PH[k][lang] || PH[k].ar; return pick(bank, "st" + k + lang); }
+  }
+  return null;
+}
+
+// ---------- ~55 more languages: detected by script / common words, answered from that language's Wikipedia ----------
+const SW = {
+  es: "el la los las de que qué es un una por para con cómo como quién quien cuál cual dónde donde porque hola gracias muy pero también",
+  de: "der die das und ist ein eine nicht ich du was wie warum wer wo mit für von zu auf hallo danke sehr auch",
+  it: "il lo la gli le di che è un una per con come cosa chi perché perche dove ciao grazie molto anche",
+  pt: "o a os as de que é um uma para com como qual quem onde porque olá obrigado não muito também",
+  nl: "de het een en is van wat hoe waarom wie waar niet ik je met voor hallo bedankt ook",
+  sv: "och är en ett det att som vad hur varför vem var inte jag du med för hej tack",
+  da: "og er en et det at som hvad hvordan hvorfor hvem hvor ikke jeg du med for hej tak",
+  no: "og er en et det at som hva hvordan hvorfor hvem hvor ikke jeg du med for hei takk noe",
+  fi: "ja on ei että mikä miten miksi kuka missä minä sinä kanssa hei kiitos",
+  pl: "i jest nie to co jak dlaczego kto gdzie ja ty z dla że się cześć dziękuję",
+  cs: "a je není to co jak proč kdo kde já ty s pro že se ahoj děkuji",
+  sk: "a je nie to čo ako prečo kto kde ja ty s pre že sa ahoj ďakujem",
+  ro: "și este nu un o ce cum cine unde eu tu cu pentru că bună mulțumesc",
+  hu: "és van nem egy az mi hogyan miért ki hol én te val vel szia köszönöm",
+  tr: "ve bir bu ne nedir nasıl neden kim nerede ben sen ile için değil mi merhaba teşekkürler",
+  id: "dan yang adalah apa bagaimana mengapa siapa dimana saya kamu dengan untuk tidak halo terima kasih",
+  ms: "dan yang ialah apa bagaimana mengapa siapa saya awak dengan untuk tidak boleh terima kasih",
+  tl: "ang ng sa na ay ako ikaw ano paano bakit sino saan hindi kumusta salamat",
+  sw: "na ni ya wa kwa nini vipi nani wapi mimi wewe sio habari asante",
+  ca: "el la els les de que és un una per amb com què qui on jo tu hola gràcies",
+  hr: "sam si je i da ne što kako zašto tko gdje ja ti za bok hvala",
+  sl: "in je ni to kaj kako zakaj kdo kje jaz ti z za živjo hvala",
+  lt: "ir yra ne tai kas kaip kodėl kur aš tu su labas ačiū",
+  lv: "un ir nav tas kas kā kāpēc kurš kur es tu ar sveiki paldies",
+  et: "ja on ei see mis kuidas miks kes kus mina sina koos tere aitäh",
+  af: "en is nie wat hoe hoekom wie waar ek jy met vir hallo dankie",
+  sq: "dhe është nuk një çfarë si pse kush ku unë ti me për përshëndetje faleminderit",
+  cy: "a yn y yr mae ydy beth sut pam pwy ble fi ti gyda helo diolch",
+  ga: "agus is ní an cad conas cén fáth cé mé tú le do dia duit go raibh maith agat",
+  is: "og er ekki það hvað hvernig af hverju hver hvar ég þú með halló takk",
+  mt: "u hija huwa mhux dak kif għaliex min fejn jien int bonġu grazzi",
+  eu: "eta da ez bat zer nola zergatik nor non ni zu kaixo eskerrik asko",
+  gl: "o a os as de que é un unha para con como quen onde eu ti ola grazas",
+  en: "the is are what how why who you and of to in for hello hi thanks please can do does this that with about",
+  fr: "le la les des est que qui pour une un je tu il nous vous quoi comment pourquoi bonjour merci salut avec dans sur pas"
+};
+const SWSET = {}; for (const k of ["en", "fr"].concat(Object.keys(SW).filter(k => k !== "en" && k !== "fr"))) SWSET[k] = new Set(SW[k].split(" "));
+const SCRIPTS = [
+  ["ko", /[가-힯ᄀ-ᇿ]/], ["ja", /[぀-ヿ]/], ["el", /[Ͱ-Ͽ]/], ["he", /[֐-׿]/],
+  ["hi", /[ऀ-ॿ]/], ["bn", /[ঀ-৿]/], ["pa", /[਀-੿]/], ["gu", /[઀-૿]/], ["ta", /[஀-௿]/],
+  ["te", /[ఀ-౿]/], ["kn", /[ಀ-೿]/], ["ml", /[ഀ-ൿ]/], ["si", /[඀-෿]/], ["th", /[฀-๿]/],
+  ["lo", /[຀-໿]/], ["my", /[က-႟]/], ["ka", /[Ⴀ-ჿ]/], ["am", /[ሀ-፿]/], ["km", /[ក-៿]/], ["hy", /[԰-֏]/]
+];
+function detectWide(s, lang4) {
+  for (const [code, re] of SCRIPTS) if (re.test(s)) return code;
+  if (/[Ѐ-ӿ]/.test(s)) {
+    if (/[їєґі]/i.test(s)) return "uk"; if (/ў/i.test(s)) return "be"; if (/[ђљњћџ]/i.test(s)) return "sr"; if (/[әөүқңһ]/i.test(s)) return "kk"; return "ru";
+  }
+  if (/[؀-ۿ]/.test(s)) { if (/[ښډړ]/.test(s)) return "ps"; if (/[ٹڈڑںے]/.test(s)) return "ur"; if (/[پچژگ]/.test(s)) return "fa"; return lang4; }
+  if (/[一-鿿]/.test(s)) return lang4;
+  if (/[ơưđ]|[ạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữự]/i.test(s)) return "vi";
+  if (/[őű]/i.test(s)) return "hu"; if (/[řěů]/i.test(s)) return "cs"; if (/[ğışİ]/.test(s)) return "tr"; if (/[łąęśźżń]/i.test(s)) return "pl"; if (/[șț]/i.test(s)) return "ro";
+  const words = s.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean);
+  if (!words.length) return lang4;
+  if (/^(mi|ki|hol|miért|hogyan)\s+(az|a|van|volt|ez)?\b/i.test(s.trim()) && /[áéíóöőúüű]/i.test(s)) return "hu";
+  let best = "", bs = 0, second = 0;
+  for (const k in SWSET) { let n = 0; for (const w of words) if (SWSET[k].has(w)) n++; if (n > bs) { second = bs; bs = n; best = k; } else if (n > second) second = n; }
+  if (!best || bs === 0) return lang4;
+  if (bs < 2 && words.length > 3) return lang4;
+  return (best === "en" || best === "fr") ? lang4 : best;
+}
+const GREET_X = {
+  es: ["¡Hola! 👋 Soy **ersoub**, desarrollado por el estudio " + COMPANY + ". ¿En qué puedo ayudarte hoy?", /^(hola|buenas|buenos días|buenas tardes|buenas noches|gracias)(\s|$|[!.,?¿¡])/i],
+  de: ["Hallo! 👋 Ich bin **ersoub**, entwickelt vom Studio " + COMPANY + ". Wie kann ich dir heute helfen?", /^(hallo|guten (morgen|tag|abend)|danke)(\s|$|[!.,?])/i],
+  it: ["Ciao! 👋 Sono **ersoub**, sviluppato dallo studio " + COMPANY + ". Come posso aiutarti oggi?", /^(ciao|buongiorno|buonasera|grazie)(\s|$|[!.,?])/i],
+  pt: ["Olá! 👋 Eu sou o **ersoub**, desenvolvido pelo estúdio " + COMPANY + ". Como posso ajudar hoje?", /^(olá|ola|bom dia|boa tarde|boa noite|obrigado|obrigada)(\s|$|[!.,?])/i],
+  ru: ["Здравствуйте! 👋 Я **ersoub**, разработан студией " + COMPANY + ". Чем могу помочь сегодня?", /^(привет|здравствуй|здравствуйте|добрый день|спасибо)(\s|$|[!.,?])/i],
+  tr: ["Merhaba! 👋 Ben **ersoub**, " + COMPANY + " stüdyosu tarafından geliştirildim. Bugün sana nasıl yardımcı olabilirim?", /^(merhaba|selam|günaydın|teşekkürler)(\s|$|[!.,?])/i],
+  ja: ["こんにちは！👋 私は **ersoub** です。" + COMPANY + " スタジオが開発しました。今日は何をお手伝いしましょうか？", /^(こんにちは|こんばんは|おはよう|ありがとう)/],
+  ko: ["안녕하세요! 👋 저는 **ersoub**입니다. " + COMPANY + " 스튜디오에서 개발했습니다. 오늘 무엇을 도와드릴까요?", /^(안녕|감사합니다|고마워)/]
+};
+const NONE_WIDE = "I couldn't find a reliable answer in this language's Wikipedia. Try another phrasing, or ask in Arabic, English, French or Chinese. (My own phrases are in those four languages; for other languages I answer from Wikipedia.)";
 const HELLO = /^(مرحبا|مرحباً|اهلا|أهلا|أهلاً|اهلين|هلا|سلام|السلام عليكم|صباح الخير|مساء الخير|شكرا|شكراً|hello|hi|hey|thanks|thank you|good (morning|evening)|bonjour|salut|merci|coucou|你好|您好|谢谢)(\s|$|[!.,؟?،])/i;
 const SMALLTALK = /(كيف حالك|كيف الحال|شلونك|اخبارك|أخبارك|how are you|what'?s up|ça va|comment (vas-tu|allez-vous)|你好吗)/i;
 const IDENT = /^(من\s*(انت|أنت|أنتَ|انتي)(?![\u0600-\u06FF])|من\s*هو\s*ersoub|ما\s*(اسمك|إسمك)|ما\s*هو\s*اسمك|ماذا\s*(تستطيع|تفعل|تقدر)|ماذا\s*يمكنك|ما\s*(هي\s*)?(مهامك|وظيفتك)|عرّف\s*بنفسك|عرف\s*بنفسك|who\s*are\s*you|what\s*(is\s*your\s*name|are\s*you|can\s*you\s*do)|your\s*name|qui\s*es-tu|tu\s*es\s*qui|comment\s*t'appelles-tu|que\s*(peux|sais)-tu\s*faire|你是谁|你叫什么|你能做什么)/i;
@@ -70,7 +218,9 @@ function canned(b) {
   if (_q.length <= 80 && IDENT2.test(_q)) return WHOAMI[_p.lang];
   if (_q.length <= 60 && IDENT.test(_q.replace(/[؟?!.،,]/g, " ").trim())) return WHOAMI[_p.lang];
   if (_q.length <= 50 && HOW.test(_q)) return HOW_R[_p.lang];
-  if (_q.length <= 40 && (HELLO.test(_q) || SMALLTALK.test(_q))) return GREET[_p.lang];
+  { const gx = GREET_X[_p.wl]; if (gx && _q.length <= 40 && gx[1].test(_q)) return gx[0]; }
+  { const st = smalltalk(_q, _p.lang); if (st) return st; }
+  if (_q.length <= 40 && (HELLO.test(_q) || SMALLTALK.test(_q))) return pick(PH.greet[_p.lang] || PH.greet.ar, "greet" + _p.lang);
   return null;
 }
 // Arabic-friendly normalisation used to check that a search hit really matches the question
@@ -138,16 +288,17 @@ function compose(query, title, extract, lang, study) {
 async function answerFull(b) {
   const agent = String(b.agent || "tutor");
   if (agent !== "tutor") return { text: agent === "test" ? "ok" : "n/a" };
-  const { lang, query, q: rawQ } = prepare(b);
+  const { lang, wl, query, q: rawQ } = prepare(b);
+  const FOREIGN = !["ar", "en", "fr", "zh"].includes(wl);
   { const c = canned(b); if (c) return { text: c, silent: true }; }
   const [s, d] = await Promise.all([
-    getJson(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&utf8=1&srsearch=${encodeURIComponent(query)}`),
+    getJson(`https://${wl}.wikipedia.org/w/api.php?action=query&list=search&srlimit=3&format=json&utf8=1&srsearch=${encodeURIComponent(query)}`),
     getJson(`https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=${encodeURIComponent(query)}`)
   ]);
   const ddg = d && (d.AbstractText || "").trim() || "";
   const hits = (s && s.query && s.query.search) || [];
   for (const hit of hits) {
-    const w = await getJson(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`);
+    const w = await getJson(`https://${wl}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title)}`);
     const ex = w && typeof w.extract === "string" ? w.extract.trim() : "";
     if (!ex || ex.length < 40 || (w.type && /disambiguation/i.test(w.type))) continue;
     if (!relevant(query, hit.title + " " + ex.slice(0, 300))) continue;   // some keyword of the question must appear in the page
@@ -155,11 +306,11 @@ async function answerFull(b) {
     const second = ddg ? agrees(ex.slice(0, 400), ddg) : false;
     if (!fit && !second) continue;                                  // not verified -> never shown
     const u = w.content_urls && w.content_urls.desktop && w.content_urls.desktop.page;
-    return { text: compose(rawQ, w.title || hit.title, ex, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
+    return { text: FOREIGN ? brief(ex, 520) : compose(rawQ, w.title || hit.title, ex, lang, String(b.mode || "") === "study"), learn: !FOREIGN, silent: true, meta: { title: w.title || hit.title, url: u || "", checks: { titleFit: fit, secondSource: second } } };
   }
   if (ddg && titleFits(query, d.Heading || "") && relevant(query, (d.Heading || "") + " " + ddg.slice(0, 200)))
     return { text: compose(rawQ, d.Heading || "", ddg, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
-  return { text: NONE[lang], silent: true };
+  return { text: FOREIGN ? NONE_WIDE : pick(PH.none[lang] || PH.none.ar, "none" + lang), silent: true };
 }
 async function answer(b) { return (await answerFull(b)).text; }
 
@@ -283,7 +434,7 @@ function qaFind(q) {
   if (best.a.length > 1 && i === best.last) i = (i + 1) % best.a.length;
   best.last = i; return best.a[i];
 }
-async function replyFull(b) {
+async function replyCore(b) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
   { const c = canned(b); if (c) return { text: c, silent: true }; }  // greetings / "who are you": instant
@@ -294,6 +445,11 @@ async function replyFull(b) {
   if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
   if (mode !== "image") { const r = p.q.length <= 120 && qaFind(p.q); if (r) return { text: r, silent: true }; }
   return answerFull(b);                 // search + verification
+}
+async function replyFull(b) {
+  const out = await replyCore(b);
+  try { const fx = prepare(b).fixed; if (fx && out && typeof out.text === "string" && String(b.agent || "") !== "test") out.text = FIXED_PREFIX(fx) + out.text; } catch (e) {}
+  return out;
 }
 async function reply(b) { return (await replyFull(b)).text; }
 const hits = new Map();
