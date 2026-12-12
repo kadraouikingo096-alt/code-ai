@@ -271,7 +271,42 @@ function agrees(a, b) {
   return n >= 2;
 }
 // ---- light text-quality filter (idea from FineWeb/C4/Gopher heuristics): drop junk before showing an extract ----
+// ---- LaTeX -> readable text. Symbol tables are taken from the Pi project (packages/tui/src/latex.ts), MIT License, Copyright (c) 2026 Earendil Inc. ----
+const TEX = {"sym":{"alpha":"α","beta":"β","gamma":"γ","delta":"δ","epsilon":"ϵ","varepsilon":"ε","zeta":"ζ","eta":"η","theta":"θ","vartheta":"ϑ","iota":"ι","kappa":"κ","varkappa":"ϰ","lambda":"λ","mu":"μ","nu":"ν","xi":"ξ","pi":"π","varpi":"ϖ","rho":"ρ","varrho":"ϱ","sigma":"σ","varsigma":"ς","tau":"τ","upsilon":"υ","phi":"ϕ","varphi":"φ","chi":"χ","psi":"ψ","omega":"ω","Gamma":"Γ","Delta":"Δ","Theta":"Θ","Lambda":"Λ","Xi":"Ξ","Pi":"Π","Sigma":"Σ","Upsilon":"Υ","Phi":"Φ","Psi":"Ψ","Omega":"Ω","pm":"±","mp":"∓","times":"×","div":"÷","cdot":"·","ast":"∗","star":"⋆","circ":"∘","bullet":"•","oplus":"⊕","ominus":"⊖","otimes":"⊗","oslash":"⊘","odot":"⊙","bigcirc":"○","dagger":"†","ddagger":"‡","amalg":"⨿","uplus":"⊎","sqcap":"⊓","sqcup":"⊔","bowtie":"⋈","Join":"⋈","ltimes":"⋉","rtimes":"⋊","leftouterjoin":"⟕","rightouterjoin":"⟖","fullouterjoin":"⟗","triangleleft":"◁","triangleright":"▷","wr":"≀","cap":"∩","cup":"∪","bigcap":"⋂","bigcup":"⋃","bigwedge":"⋀","bigvee":"⋁","bigsqcup":"⨆","biguplus":"⨄","bigoplus":"⨁","bigotimes":"⨂","bigodot":"⨀","setminus":"∖","in":"∈","notin":"∉","ni":"∋","subset":"⊂","supset":"⊃","subseteq":"⊆","supseteq":"⊇","sqsubset":"⊏","sqsupset":"⊐","sqsubseteq":"⊑","sqsupseteq":"⊒","prec":"≺","preceq":"≼","succ":"≻","succeq":"≽","ll":"≪","gg":"≫","le":"≤","leq":"≤","leqslant":"≤","ge":"≥","geq":"≥","geqslant":"≥","ne":"≠","neq":"≠","equiv":"≡","approx":"≈","sim":"∼","simeq":"≃","cong":"≅","asymp":"≍","doteq":"≐","propto":"∝","parallel":"∥","perp":"⊥","mid":"∣","vdash":"⊢","dashv":"⊣","models":"⊨","Vdash":"⊩","Vvdash":"⊪","nvdash":"⊬","nvDash":"⊭","forall":"∀","exists":"∃","nexists":"∄","neg":"¬","land":"∧","wedge":"∧","lor":"∨","vee":"∨","to":"→","rightarrow":"→","longrightarrow":"→","leftarrow":"←","longleftarrow":"←","gets":"←","leftrightarrow":"↔","longleftrightarrow":"↔","hookleftarrow":"↩","hookrightarrow":"↪","twoheadleftarrow":"↞","twoheadrightarrow":"↠","leftharpoonup":"↼","leftharpoondown":"↽","rightharpoonup":"⇀","rightharpoondown":"⇁","rightleftharpoons":"⇌","leftrightharpoons":"⇋","nearrow":"↗","searrow":"↘","swarrow":"↙","nwarrow":"↖","rightsquigarrow":"⇝","leadsto":"⇝","Rightarrow":"⇒","Longrightarrow":"⇒","Leftarrow":"⇐","Longleftarrow":"⇐","Leftrightarrow":"⇔","Longleftrightarrow":"⇔","implies":"⇒","iff":"⇔","mapsto":"↦","longmapsto":"↦","uparrow":"↑","downarrow":"↓","partial":"∂","nabla":"∇","int":"∫","iint":"∬","iiint":"∭","oint":"∮","sum":"∑","prod":"∏","coprod":"∐","infty":"∞","emptyset":"∅","varnothing":"∅","angle":"∠","therefore":"∴","because":"∵","aleph":"ℵ","beth":"ℶ","gimel":"ℷ","daleth":"ℸ","top":"⊤","bot":"⊥","triangle":"△","square":"□","lozenge":"◊","checkmark":"✓","complement":"∁","wp":"℘","prime":"′","ldots":"…","dots":"…","cdots":"⋯","vdots":"⋮","ddots":"⋱","ell":"ℓ","hbar":"ℏ","Im":"ℑ","Re":"ℜ","langle":"⟨","rangle":"⟩","vert":"|","lvert":"|","rvert":"|","Vert":"‖","lVert":"‖","rVert":"‖","lbrace":"{","rbrace":"}","backslash":"\\","lfloor":"⌊","rfloor":"⌋","lceil":"⌈","rceil":"⌉","colon":":"},"sup":{"0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹","+":"⁺","-":"⁻","=":"⁼","(":"⁽",")":"⁾","a":"ᵃ","b":"ᵇ","c":"ᶜ","d":"ᵈ","e":"ᵉ","f":"ᶠ","g":"ᵍ","h":"ʰ","i":"ⁱ","j":"ʲ","k":"ᵏ","l":"ˡ","m":"ᵐ","n":"ⁿ","o":"ᵒ","p":"ᵖ","r":"ʳ","s":"ˢ","t":"ᵗ","u":"ᵘ","v":"ᵛ","w":"ʷ","x":"ˣ","y":"ʸ","z":"ᶻ"},"sub":{"0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉","+":"₊","-":"₋","=":"₌","(":"₍",")":"₎","a":"ₐ","e":"ₑ","h":"ₕ","i":"ᵢ","j":"ⱼ","k":"ₖ","l":"ₗ","m":"ₘ","n":"ₙ","o":"ₒ","p":"ₚ","r":"ᵣ","s":"ₛ","t":"ₜ","u":"ᵤ","v":"ᵥ","x":"ₓ"},"bb":{"C":"ℂ","H":"ℍ","N":"ℕ","P":"ℙ","Q":"ℚ","R":"ℝ","Z":"ℤ"},"ops":["arccos","arcsin","arctan","arg","cos","cosh","cot","coth","csc","deg","det","dim","exp","gcd","hom","inf","ker","lg","lim","liminf","limsup","ln","log","max","min","Pr","sec","sin","sinh","sup","tan","tanh"]};
+const TEX_OPS = new Set(TEX.ops);
+function texScript(v, kind) { const tb = TEX[kind]; let o = ""; for (const ch of v) { if (!tb[ch]) return (kind === "sup" ? "^(" : "_(") + v + ")"; o += tb[ch]; } return o; }
+function texToText(src) {
+  let s = String(src).replace(/\\(displaystyle|textstyle|scriptstyle|left|right|bigg?|Bigg?)(?![a-zA-Z])/g, "").replace(/\\[,;:! ]/g, " ").replace(/\\(quad|qquad)(?![a-zA-Z])/g, " ");
+  s = s.replace(/\\(?:text|mathrm|mathbf|mathit|operatorname|mbox)\s*\{([^{}]*)\}/g, "$1").replace(/\\mathbb\s*\{([^{}]*)\}/g, (m, a) => [...a].map(c => TEX.bb[c] || c).join(""));
+  const arg = a => (/^[\w.]+$/.test(a.trim()) ? a.trim() : "(" + a.trim() + ")");
+  s = s.replace(/\s+([_^])/g, "$1");
+  s = s.replace(/\[\{([^{}]*)\}\]/g, "[$1]");
+  for (let i = 0; i < 12; i++) {
+    const before = s;
+    s = s.replace(/\^\s*\{([^{}]*)\}/g, (m, v) => texScript(v, "sup")).replace(/_\s*\{([^{}]*)\}/g, (m, v) => texScript(v, "sub"))
+      .replace(/\^([A-Za-z0-9+\-])/g, (m, v) => texScript(v, "sup")).replace(/_([A-Za-z0-9])/g, (m, v) => texScript(v, "sub"))
+      .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (m, a, b) => arg(a) + "/" + arg(b))
+      .replace(/\\sqrt\s*\[([^\]]*)\]\s*\{([^{}]*)\}/g, (m, n, x) => (texScript(n, "sup").startsWith("^") ? "" : texScript(n, "sup")) + "√(" + x + ")")
+      .replace(/\\sqrt\s*\{([^{}]*)\}/g, (m, x) => "√" + arg(x)).replace(/\\sqrt\s*([A-Za-z0-9])/g, "√$1")
+      .replace(/(^|[\s+\-=(,])\{([^{}]*)\}/g, "$1$2");
+    if (s === before) break;
+  }
+  s = s.replace(/\\([a-zA-Z]+)/g, (m, c) => TEX.sym[c] !== undefined ? TEX.sym[c] : (TEX_OPS.has(c) ? c : ""));
+  return s.replace(/\\([{}%&#$_])/g, "$1").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+}
+// Wikipedia extracts often contain "{\displaystyle ...}" blocks: convert each one
+function fixMath(text) {
+  let s = String(text), out = "", i = 0;
+  for (;;) {
+    const k = s.indexOf("{\\displaystyle", i); if (k < 0) { out += s.slice(i); break; }
+    let d = 0, j = k; for (; j < s.length; j++) { if (s[j] === "{") d++; else if (s[j] === "}") { d--; if (d === 0) break; } }
+    if (d !== 0) { out += s.slice(i); break; }
+    out += s.slice(i, k) + texToText(s.slice(k + 1, j)); i = j + 1;
+  }
+  return out;
+}
 function cleanExtract(ex) {
+  ex = fixMath(ex);
   const seen = new Set(), keep = [];
   for (let line of String(ex).split(/\n+/)) {
     line = line.replace(/\{\{[^}]*\}\}|\[\d+\]|<[^>]+>/g, "").replace(/\s+/g, " ").trim();
@@ -549,7 +584,7 @@ async function replyFull(b) {
   return out;
 }
 async function reply(b) { return (await replyFull(b)).text; }
-const hits = new Map();
+const hits = new Map(), hitsS = new Map();
 function limited(ip) {
   const now = Date.now(), a = (hits.get(ip) || []).filter(x => now - x < 60000);
   a.push(now); hits.set(ip, a); if (hits.size > 5000) hits.clear();
@@ -576,6 +611,13 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && (url === "/" || url === "/index.html")) {
     fs.readFile(PAGE, (e, d) => { if (e) { res.writeHead(404); return res.end("index.html missing"); } res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" }); res.end(d); });
     return;
+  }
+  if (req.method === "GET" && url === "/suggest") {
+    const ip0 = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    const now = Date.now(), a = (hitsS.get(ip0) || []).filter(x => now - x < 60000); a.push(now); hitsS.set(ip0, a); if (hitsS.size > 5000) hitsS.clear();
+    if (a.length > 120) { res.writeHead(429, CORS); return res.end(); }
+    let q = ""; try { q = new URL(req.url, "http://x").searchParams.get("q") || ""; } catch (e) {}
+    res.writeHead(200, { ...CORS, "Content-Type": "application/json; charset=utf-8" }); return res.end(JSON.stringify(qaSuggest(q.slice(0, 80), 5)));
   }
   if (req.method !== "POST" || url !== "/api") { res.writeHead(404, CORS); return res.end(); }
   const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
