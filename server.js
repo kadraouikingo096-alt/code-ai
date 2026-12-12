@@ -370,7 +370,7 @@ async function answerFull(b) {
   }
   if (ddg && titleFits(query, d.Heading || "") && relevant(query, (d.Heading || "") + " " + ddg.slice(0, 200)))
     return { text: compose(rawQ, d.Heading || "", ddg, lang, String(b.mode || "") === "study"), learn: true, silent: true, meta: { title: d.Heading || "", url: d.AbstractURL || "", checks: { titleFit: true } } };
-  return { text: FOREIGN ? (LANGX[wl] ? LANGX[wl].none : NONE_WIDE) : pick(PH.none[lang] || PH.none.ar, "none" + lang), silent: true };
+  return { text: FOREIGN ? (LANGX[wl] ? LANGX[wl].none : NONE_WIDE) : pick(PH.none[lang] || PH.none.ar, "none" + lang), silent: true, none: true, lang };
 }
 async function answer(b) { return (await answerFull(b)).text; }
 
@@ -479,8 +479,43 @@ function qaNorm(t) {
 const QA_STOP = new Set(["ما", "هو", "هي", "ماهو", "ماهي", "يا", "لي", "لك", "في", "هل"]);
 function qaTok(t) { return qaNorm(t).split(" ").filter(w => w && !QA_STOP.has(w)).map(w => w.length > 3 && w.startsWith("ال") ? w.slice(2) : w); }
 try {
-  QA = JSON.parse(fs.readFileSync(QA_FILE, "utf8")).map(e => ({ a: e.a, qs: e.q.map(qaTok).filter(x => x.length), last: -1 }));
+  QA = JSON.parse(fs.readFileSync(QA_FILE, "utf8")).map(e => ({ a: e.a, qs: e.q.map(qaTok).filter(x => x.length), last: -1, raw: e.q.slice() }));
 } catch (e) { QA = []; }
+// ---- "did you mean" suggestions ----
+// fuzzyMatch is adapted from the Pi project (packages/tui/src/fuzzy.ts), MIT License, Copyright (c) 2026 Earendil Inc.
+function fuzzyScorePositions(t, pos) {
+  let score = 0, last = -1, run = 0;
+  for (const i of pos) {
+    if (last === i - 1) { run++; score -= run * 5; } else { run = 0; if (last >= 0) score += (i - last - 1) * 2; }
+    if (i === 0 || /[\s\-_./:]/.test(t[i - 1])) score -= 10;
+    score += i * 0.1; last = i;
+  }
+  return score;
+}
+function fuzzyMatch(query, text) {
+  const q = query.toLowerCase(), t = text.toLowerCase();
+  if (!q.length) return { matches: true, score: 0 };
+  if (q.length > t.length) return { matches: false, score: 0 };
+  const pos = []; let last = -1;
+  for (let k = 0; k < q.length; k++) { const i = t.indexOf(q[k], last + 1); if (i === -1) return { matches: false, score: 0 }; pos.push(i); last = i; }
+  let score = fuzzyScorePositions(t, pos);
+  for (let st = t.indexOf(q); st !== -1; st = t.indexOf(q, st + 1)) { for (let k = 0; k < pos.length; k++) pos[k] = st + k; score = Math.min(score, fuzzyScorePositions(t, pos)); }
+  if (q === t) score -= 100;
+  return { matches: true, score };
+}
+function bigrams(x) { const t = " " + x + " ", m = new Map(); for (let i = 0; i < t.length - 1; i++) { const g = t.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return m; }
+function dice(a, b) { let n = 0, A = 0, B = 0; for (const v of a.values()) A += v; for (const v of b.values()) B += v; for (const [g, v] of a) if (b.has(g)) n += Math.min(v, b.get(g)); return A + B ? (2 * n) / (A + B) : 0; }
+function qaSuggest(q, max = 3) {
+  const Qn = qaNorm(q); if (Qn.length < 4) return [];
+  const A = bigrams(Qn), seen = new Set(), sc = [];
+  for (const e of QA) for (const raw of e.raw || []) {
+    if (raw.length < 8 || seen.has(raw)) continue;
+    const Pn = qaNorm(raw); let s0 = dice(A, bigrams(Pn));
+    const f = fuzzyMatch(Qn, Pn); if (f.matches) s0 = Math.max(s0, 0.55 + 0.4 * Math.min(1, Qn.length / Pn.length));   // partial typing: "عاصمة فرن"
+    if (s0 >= 0.55) { seen.add(raw); sc.push([s0, raw]); }
+  }
+  return sc.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]);
+}
 function qaFind(q) {
   const Q = qaTok(q); if (!Q.length || Q.length > 12) return null;
   const qs = new Set(Q); let best = null, bs = 0;
@@ -504,7 +539,9 @@ async function replyCore(b) {
   if (asksToCreateGame) return localGame(p.q, p.lang);
   if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
   if (mode !== "image") { const r = p.q.length <= 120 && qaFind(p.q); if (r) return { text: r, silent: true }; }
-  return answerFull(b);                 // search + verification
+  const r = await answerFull(b);        // search + verification
+  if (r && r.none && r.lang === "ar") { const sg = qaSuggest(p.q); if (sg.length) r.text += "\n\nهل تقصد أحد هذه الأسئلة؟\n" + sg.map(x => "• " + x).join("\n"); }
+  return r;
 }
 async function replyFull(b) {
   const out = await replyCore(b);

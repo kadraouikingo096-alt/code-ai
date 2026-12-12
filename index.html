@@ -975,7 +975,7 @@ init()})();
 <style id="toolscss">
 #tlBg{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:99;padding:16px}
 #tlBg.on{display:flex}
-#tlBox{background:#141414;border:1px solid var(--border);border-radius:18px;padding:18px;width:100%;max-width:560px;max-height:90vh;overflow:auto;color:var(--text)}
+#tlBox{background:#141414;border:1px solid var(--border);border-radius:18px;padding:18px;width:100%;max-width:640px;max-height:90vh;overflow:auto;color:var(--text)}
 #tlBox h3{margin:0 0 10px;font-size:1.05rem;display:flex;justify-content:space-between;align-items:center}
 #tlBox .tx{border:0;background:none;color:var(--text);font-size:1.4rem;cursor:pointer}
 #tlBox input,#tlBox textarea,#tlBox select{width:100%;box-sizing:border-box;background:#0d0d0d;border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 10px;font:inherit;margin:4px 0}
@@ -992,100 +992,176 @@ init()})();
 (function(){
 var $=function(i){return document.getElementById(i)};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-var live=0;
-/* ---- Manim-lite: animated function plots ---- */
+function btn(h,t,f){var b=el("button","tb",t);b.type="button";b.onclick=f;h.appendChild(b);return b}
+var live=0,AR=/[؀-ۿ]/;
+function wrap(g,text,maxW){var w=String(text).split(/\s+/),L=[],c="";w.forEach(function(x){var t=c?c+" "+x:x;if(g.measureText(t).width>maxW&&c){L.push(c);c=x}else c=t});if(c)L.push(c);return L}
+function compile(s){s=String(s).replace(/\^/g,"**").replace(/\bpi\b/gi,"Math.PI");
+ var rest=s.replace(/\b(sin|cos|tan|sqrt|abs|exp|log)\b/g,"").replace(/Math\.PI/g,"");
+ if(!/^[0-9x+\-*\/().\s,]*$/.test(rest))return null;
+ s=s.replace(/\b(sin|cos|tan|sqrt|abs|exp|log)\b/g,"Math.$1");
+ try{return new Function("x","return "+s)}catch(e){return null}}
+/* ================= Manim: six animated math scenes ================= */
 function manim(h){
- h.appendChild(el("p","tn","Draws a curve step by step, like a Manim scene. Type a formula in x: sin(x), x^2, cos(2*x)/x, sqrt(x)."));
+ h.appendChild(el("p","tn","Animated math scenes drawn live in your browser. Type a formula in x (sin(x), x^2, cos(2*x)/x, sqrt(x)) for the Plot, Tangent and Area scenes."));
  var inp=el("input");inp.value="sin(x)";h.appendChild(inp);
- var cv=el("canvas");cv.width=520;cv.height=300;h.appendChild(cv);
- var run=el("button","tb","▶ Animate");h.appendChild(run);
- var pre=[["sin(x)","sin"],["x^2","x²"],["Unit circle","circle"]];
- pre.forEach(function(p){var b=el("button","tb",p[1]);b.onclick=function(){if(p[0]==="Unit circle"){circle()}else{inp.value=p[0];go()}};h.appendChild(b)});
- var g=cv.getContext("2d"),token=0,W=520,H=300;
- function axes(sx,sy){g.fillStyle="#0a0a0a";g.fillRect(0,0,W,H);g.strokeStyle="#333";g.lineWidth=1;g.beginPath();g.moveTo(0,H/2);g.lineTo(W,H/2);g.moveTo(W/2,0);g.lineTo(W/2,H);g.stroke();
-  g.fillStyle="#777";g.font="11px sans-serif";for(var i=-5;i<=5;i++){if(i){g.fillText(i,W/2+i*sx-3,H/2+13);if(i%2===0)g.fillText(-i,W/2+4,H/2+i*sy*-1+4)}}}
- function compile(s){s=String(s).replace(/\^/g,"**").replace(/\bpi\b/gi,"Math.PI");
-  var rest=s.replace(/\b(sin|cos|tan|sqrt|abs|exp|log)\b/g,"").replace(/Math\.PI/g,"");
-  if(!/^[0-9x+\-*\/().\s,]*$/.test(rest))return null;
-  s=s.replace(/\b(sin|cos|tan|sqrt|abs|exp|log)\b/g,"Math.$1");
-  try{return new Function("x","return "+s)}catch(e){return null}}
- function go(){var f=compile(inp.value);if(!f){alert("Formula not understood");return}
-  var my=++token,sx=W/11,sy=H/11,k=0,N=260;
-  (function step(){if(my!==token||!cv.isConnected)return;axes(sx,sy);g.strokeStyle="#4da3ff";g.lineWidth=2.5;g.beginPath();var first=true;
-   for(var i=0;i<=k;i++){var x=-5+10*i/N,y;try{y=f(x)}catch(e){y=NaN}
-    if(!isFinite(y)||Math.abs(y)>6){first=true;continue}
-    var px=W/2+x*sx,py=H/2-y*sy;if(first){g.moveTo(px,py);first=false}else g.lineTo(px,py)}
-   g.stroke();k+=3;if(k<=N+3)requestAnimationFrame(step)})()}
- function circle(){var my=++token,sx=W/11,t=0,R=2.2;
-  (function step(){if(my!==token||!cv.isConnected)return;axes(sx,sx);var cx=W/2-2*sx,cy=H/2,r=R*sx;
-   g.strokeStyle="#555";g.beginPath();g.arc(cx,cy,r,0,6.2832);g.stroke();
-   var px=cx+r*Math.cos(t),py=cy-r*Math.sin(t);g.strokeStyle="#ffb84d";g.beginPath();g.moveTo(cx,cy);g.lineTo(px,py);g.stroke();
-   g.fillStyle="#ffb84d";g.beginPath();g.arc(px,py,5,0,6.2832);g.fill();
-   g.strokeStyle="#4da3ff";g.lineWidth=2.5;g.beginPath();for(var a=0;a<=t;a+=0.05){var X=cx+r+a*sx*0.9,Y=cy-r*Math.sin(a);if(a===0)g.moveTo(X,Y);else g.lineTo(X,Y)}g.stroke();
-   g.lineWidth=1;g.setLineDash([3,3]);g.strokeStyle="#4da3ff";g.beginPath();g.moveTo(px,py);g.lineTo(cx+r+t*sx*0.9,py);g.stroke();g.setLineDash([]);
-   t+=0.03;if(t<6.4)requestAnimationFrame(step)})()}
- run.onclick=go;go()}
-/* ---- Rapier-lite: 2D physics ---- */
-function rapier(h){
- h.appendChild(el("p","tn","A 2D physics playground (gravity, bounce, collisions). The real React Three Rapier is a 3D library for React projects. Click the canvas to drop a ball."));
+ var cv=el("canvas");cv.width=520;cv.height=300;h.appendChild(cv);var g=cv.getContext("2d"),W=520,H=300,tok=0;
+ var qrow=el("div");qrow.style.display="none";var qa=el("input"),qb=el("input"),qc=el("input");qa.value=1;qb.value=-5;qc.value=6;[qa,qb,qc].forEach(function(i){i.type="number";i.style.width="30%";i.style.marginInlineEnd="3%"});qrow.appendChild(qa);qrow.appendChild(qb);qrow.appendChild(qc);qrow.appendChild(el("div","tn","a, b, c in ax² + bx + c = 0"));h.appendChild(qrow);
+ var sx=W/11,sy=H/11,cx=W/2,cy=H/2;
+ function bg(){g.fillStyle="#0a0a0a";g.fillRect(0,0,W,H)}
+ function axes(){bg();g.strokeStyle="#333";g.lineWidth=1;g.beginPath();g.moveTo(0,cy);g.lineTo(W,cy);g.moveTo(cx,0);g.lineTo(cx,H);g.stroke();g.fillStyle="#777";g.font="11px sans-serif";for(var i=-5;i<=5;i++){if(i){g.fillText(i,cx+i*sx-3,cy+13);if(i%2===0)g.fillText(-i,cx+4,cy+i*sy*-1+4)}}}
+ function F(){return compile(inp.value)}
+ function curve(f,upto,col){g.strokeStyle=col||"#4da3ff";g.lineWidth=2.5;g.beginPath();var first=true;for(var i=0;i<=260*upto;i++){var x=-5+10*i/260,y;try{y=f(x)}catch(e){y=NaN}if(!isFinite(y)||Math.abs(y)>6){first=true;continue}var px=cx+x*sx,py=cy-y*sy;if(first){g.moveTo(px,py);first=false}else g.lineTo(px,py)}g.stroke()}
+ function play(draw,dur){var my=++tok,t0=performance.now();(function f(now){if(my!==tok||!cv.isConnected)return;var t=Math.min(1,(now-t0)/dur);draw(t);if(t<1)requestAnimationFrame(f)})(t0)}
+ function need(){var f=F();if(!f){alert("Formula not understood");return null}return f}
+ var S={
+  "Plot":function(){var f=need();if(!f)return;play(function(t){axes();curve(f,t)},2200)},
+  "Unit circle":function(){play(function(t){axes();var a=t*6.2832,x0=cx-2*sx,r=2.2*sx;g.strokeStyle="#555";g.lineWidth=1;g.beginPath();g.arc(x0,cy,r,0,6.2832);g.stroke();var px=x0+r*Math.cos(a),py=cy-r*Math.sin(a);g.strokeStyle="#ffb84d";g.beginPath();g.moveTo(x0,cy);g.lineTo(px,py);g.stroke();g.fillStyle="#ffb84d";g.beginPath();g.arc(px,py,5,0,6.2832);g.fill();g.strokeStyle="#4da3ff";g.lineWidth=2.5;g.beginPath();for(var q=0;q<=a;q+=0.05){var X=x0+r+q*sx*0.9,Y=cy-r*Math.sin(q);if(q===0)g.moveTo(X,Y);else g.lineTo(X,Y)}g.stroke();g.fillStyle="#ccc";g.font="14px sans-serif";g.fillText("sin(θ) = "+Math.sin(a).toFixed(2)+"   cos(θ) = "+Math.cos(a).toFixed(2),14,22)},6000)},
+  "Pythagoras":function(){var u=22,C={x:170,y:190},A={x:C.x,y:C.y-3*u},B={x:C.x+4*u,y:C.y},n={x:3*u,y:-4*u};
+   function poly(p,col,a){g.globalAlpha=a;g.fillStyle=col;g.beginPath();g.moveTo(p[0].x,p[0].y);for(var i=1;i<p.length;i++)g.lineTo(p[i].x,p[i].y);g.closePath();g.fill();g.globalAlpha=1;g.strokeStyle="#ddd";g.lineWidth=1.5;g.stroke()}
+   function lab(t,x,y,a){g.globalAlpha=a;g.fillStyle="#fff";g.font="bold 18px sans-serif";g.textAlign="center";g.fillText(t,x,y);g.globalAlpha=1;g.textAlign="start"}
+   play(function(t){bg();var a1=Math.min(1,Math.max(0,(t-.25)/.25)),a2=Math.min(1,Math.max(0,(t-.6)/.25)),a3=Math.min(1,Math.max(0,(t-.85)/.15));
+    poly([C,{x:C.x+4*u,y:C.y},{x:C.x+4*u,y:C.y+4*u},{x:C.x,y:C.y+4*u}],"#2b6cb0",a1);poly([C,A,{x:A.x-3*u,y:A.y},{x:C.x-3*u,y:C.y}],"#2f855a",a1);
+    poly([A,B,{x:B.x+n.x,y:B.y+n.y},{x:A.x+n.x,y:A.y+n.y}],"#c05621",a2);
+    g.fillStyle="rgba(255,255,255,.12)";g.beginPath();g.moveTo(C.x,C.y);g.lineTo(B.x,B.y);g.lineTo(A.x,A.y);g.closePath();g.fill();g.strokeStyle="#fff";g.lineWidth=2.5;g.stroke();
+    lab("16",C.x+2*u,C.y+2.3*u,a1);lab("9",C.x-1.5*u,C.y-1.3*u,a1);lab("25",(A.x+B.x)/2+n.x/2,(A.y+B.y)/2+n.y/2+6,a2);
+    g.globalAlpha=a3;g.fillStyle="#ffd166";g.font="bold 22px sans-serif";g.fillText("3² + 4² = 5²",330,200);g.fillText("9 + 16 = 25  ✓",330,232);g.globalAlpha=1;g.fillStyle="#ccc";g.font="13px sans-serif";g.fillText("a² + b² = c²",330,60)},5500)},
+  "Tangent":function(){var f=need();if(!f)return;play(function(t){axes();curve(f,1,"#2b4a6b");var x=-4+8*t,y=f(x),e=1e-4,m=(f(x+e)-f(x-e))/(2*e);if(!isFinite(y)||!isFinite(m))return;g.strokeStyle="#ffb84d";g.lineWidth=2;g.beginPath();g.moveTo(cx+(x-2)*sx,cy-(y-2*m)*sy);g.lineTo(cx+(x+2)*sx,cy-(y+2*m)*sy);g.stroke();g.fillStyle="#fff";g.beginPath();g.arc(cx+x*sx,cy-y*sy,5,0,6.2832);g.fill();g.fillStyle="#ccc";g.font="14px sans-serif";g.fillText("x = "+x.toFixed(2)+"   f(x) = "+y.toFixed(2)+"   slope = "+m.toFixed(2),14,22)},6000)},
+  "Area":function(){var f=need();if(!f)return;play(function(t){axes();curve(f,1,"#4da3ff");var n=Math.max(2,Math.round(2+58*t*t)),dx=4/n,sum=0;g.fillStyle="rgba(255,184,77,.35)";g.strokeStyle="#ffb84d";g.lineWidth=1;for(var i=0;i<n;i++){var x=i*dx,y=f(x);if(!isFinite(y))continue;sum+=y*dx;g.fillRect(cx+x*sx,cy-Math.max(y,0)*sy,dx*sx,Math.abs(y)*sy);g.strokeRect(cx+x*sx,cy-Math.max(y,0)*sy,dx*sx,Math.abs(y)*sy)}g.fillStyle="#ccc";g.font="14px sans-serif";g.fillText("Riemann sum on [0, 4]: "+n+" rectangles → area ≈ "+sum.toFixed(3),14,22)},5000)},
+  "Quadratic":function(){var a=+qa.value,b=+qb.value,c=+qc.value;if(!a){alert("a must not be 0");return}var D=b*b-4*a*c,L=[a+"x² + ("+b+")x + ("+c+") = 0","Δ = b² − 4ac = "+b+"² − 4·"+a+"·"+c+" = "+D];
+   if(D<0)L.push("Δ < 0  →  no real roots");else{var r1=(-b+Math.sqrt(D))/(2*a),r2=(-b-Math.sqrt(D))/(2*a);L.push("x = (−b ± √Δ) / 2a");L.push("x₁ = "+(+r1.toFixed(4))+"     x₂ = "+(+r2.toFixed(4)));if(a===1&&Number.isInteger(r1)&&Number.isInteger(r2))L.push("(x − "+r1+")(x − "+r2+") = 0")}
+   play(function(t){bg();g.font="20px serif";L.forEach(function(s,i){var a0=Math.min(1,Math.max(0,t*L.length-i));g.globalAlpha=a0;g.fillStyle=i===L.length-1||i===L.length-2?"#ffd166":"#eee";g.fillText(s,24,52+i*46+(1-a0)*10)});g.globalAlpha=1},500*L.length+800)}
+ };
+ var row=el("div");h.appendChild(row);
+ Object.keys(S).forEach(function(k){btn(row,k,function(){qrow.style.display=k==="Quadratic"?"block":"none";S[k]()})});
+ S.Plot()}
+/* ================= charGPT: a real tiny neural network, trained in the browser ================= */
+function chargpt(h){
+ h.appendChild(el("p","tn","A real neural network (embeddings → hidden layer → softmax) trained with backpropagation on the text below, right in your browser. It predicts the next character from the previous 6. It is a small MLP, not a transformer: expect it to memorise short texts. Paste a longer text for better results."));
+ var ta=el("textarea");ta.value="العلم نور والجهل ظلام. من جدّ وجد ومن زرع حصد. الطالب المجتهد يحب المعرفة ويسأل كثيرا. القراءة غذاء العقل والكتابة تثبت الفكر. اطلب العلم من المهد الى اللحد. الوقت كالسيف ان لم تقطعه قطعك. الصبر مفتاح الفرج. ";h.appendChild(ta);
+ var st=el("select");[[1500,"Quick (1,500 steps)"],[4000,"Normal (4,000 steps)"],[10000,"Long (10,000 steps)"]].forEach(function(o,i){var x=el("option",null,o[1]);x.value=o[0];if(i===1)x.selected=true;st.appendChild(x)});h.appendChild(st);
+ var run=el("button","tb","Train");h.appendChild(run);var gen=el("button","tb","Generate again");gen.disabled=true;h.appendChild(gen);
+ var cv=el("canvas");cv.width=520;cv.height=150;h.appendChild(cv);var g=cv.getContext("2d");var info=el("div","tn","");h.appendChild(info);var out=el("div","tout","");h.appendChild(out);
+ var tok=0,model=null;
+ function sample(m,T){var V=m.V,C=m.C,E=m.E,Hn=m.H,ctx=m.seed.slice(),s=m.seed.map(function(i){return m.chars[i]}).join("");
+  for(var n=0;n<240;n++){var p=m.fwd(ctx).p,l=new Float32Array(V),z=0;for(var k=0;k<V;k++){l[k]=Math.exp(Math.log(p[k]+1e-9)/T);z+=l[k]}var r=Math.random()*z,i=0;while(i<V-1&&(r-=l[i])>0)i++;s+=m.chars[i];ctx.shift();ctx.push(i)}return s}
+ gen.onclick=function(){if(model)out.textContent=sample(model,.8)};
+ run.onclick=function(){var text=ta.value.replace(/\s+/g," ");if(text.length<60){info.textContent="Write at least 60 characters.";return}
+  var my=++tok,chars=[];text.split("").forEach(function(c){if(chars.indexOf(c)<0)chars.push(c)});chars.sort();var V=chars.length,ix={};chars.forEach(function(c,i){ix[c]=i});var d=text.split("").map(function(c){return ix[c]});
+  var C=6,E=10,Hn=64,N=d.length-C;if(N<10){info.textContent="Text too short.";return}
+  function rnd(n,s){var a=new Float32Array(n);for(var i=0;i<n;i++)a[i]=(Math.random()-.5)*2*s;return a}
+  var Em=rnd(V*E,.3),W1=rnd(C*E*Hn,Math.sqrt(1/(C*E))),b1=new Float32Array(Hn),W2=rnd(Hn*V,Math.sqrt(1/Hn)),b2=new Float32Array(V),I=C*E;
+  function fwd(ctx){var x=new Float32Array(I);for(var j=0;j<C;j++)for(var e=0;e<E;e++)x[j*E+e]=Em[ctx[j]*E+e];var hh=new Float32Array(Hn);for(var k=0;k<Hn;k++){var s=b1[k];for(var i=0;i<I;i++)s+=x[i]*W1[i*Hn+k];hh[k]=Math.tanh(s)}var l=new Float32Array(V),mx=-1e9;for(var v=0;v<V;v++){var q=b2[v];for(var k2=0;k2<Hn;k2++)q+=hh[k2]*W2[k2*V+v];l[v]=q;if(q>mx)mx=q}var z=0;for(var v2=0;v2<V;v2++){l[v2]=Math.exp(l[v2]-mx);z+=l[v2]}for(var v3=0;v3<V;v3++)l[v3]/=z;return{x:x,h:hh,p:l}}
+  var params=V*E+I*Hn+Hn+Hn*V+V,steps=+st.value,step=0,B=24,lr=.15,losses=[],ema=null;
+  info.textContent="Parameters: "+params.toLocaleString()+"   Characters: "+V+"   Training…";out.textContent="";gen.disabled=true;
+  (function chunk(){if(my!==tok||!cv.isConnected)return;var t0=performance.now();
+   while(step<steps&&performance.now()-t0<30){var gE=new Float32Array(V*E),gW1=new Float32Array(I*Hn),gb1=new Float32Array(Hn),gW2=new Float32Array(Hn*V),gb2=new Float32Array(V),L=0;
+    for(var b=0;b<B;b++){var s=Math.floor(Math.random()*N),ctx=d.slice(s,s+C),y=d[s+C],f=fwd(ctx);L-=Math.log(f.p[y]+1e-9);
+     var dl=f.p;dl[y]-=1;var dh=new Float32Array(Hn);for(var k=0;k<Hn;k++){var a=0;for(var v=0;v<V;v++){gW2[k*V+v]+=f.h[k]*dl[v];a+=W2[k*V+v]*dl[v]}dh[k]=a*(1-f.h[k]*f.h[k])}for(var v2=0;v2<V;v2++)gb2[v2]+=dl[v2];
+     for(var i=0;i<I;i++){var dx=0,xi=f.x[i];for(var k2=0;k2<Hn;k2++){gW1[i*Hn+k2]+=xi*dh[k2];dx+=W1[i*Hn+k2]*dh[k2]}var j=(i/E)|0,e=i%E;gE[ctx[j]*E+e]+=dx}for(var k3=0;k3<Hn;k3++)gb1[k3]+=dh[k3]}
+    var sc=lr/B;for(var q=0;q<Em.length;q++)Em[q]-=sc*gE[q];for(var q2=0;q2<W1.length;q2++)W1[q2]-=sc*gW1[q2];for(var q3=0;q3<Hn;q3++)b1[q3]-=sc*gb1[q3];for(var q4=0;q4<W2.length;q4++)W2[q4]-=sc*gW2[q4];for(var q5=0;q5<V;q5++)b2[q5]-=sc*gb2[q5];
+    L/=B;ema=ema==null?L:ema*.98+L*.02;step++;if(step%25===0)losses.push(ema)}
+   g.fillStyle="#0a0a0a";g.fillRect(0,0,520,150);g.strokeStyle="#333";g.strokeRect(.5,.5,519,149);var mx=Math.log(V)+.2;g.strokeStyle="#4da3ff";g.lineWidth=2;g.beginPath();losses.forEach(function(v,i){var X=6+508*i/Math.max(1,steps/25),Y=144-138*Math.min(1,v/mx);if(i===0)g.moveTo(X,Y);else g.lineTo(X,Y)});g.stroke();g.fillStyle="#999";g.font="11px sans-serif";g.fillText("loss (lower = better)   step "+step+"/"+steps+"   loss "+(ema||0).toFixed(2),10,14);
+   if(step<steps)requestAnimationFrame(chunk);else{model={V:V,C:C,E:E,H:Hn,chars:chars,seed:d.slice(0,C),fwd:fwd};info.textContent="Parameters: "+params.toLocaleString()+"   Characters: "+V+"   Final loss: "+ema.toFixed(2)+"  (random guessing = "+Math.log(V).toFixed(2)+")";gen.disabled=false;out.textContent=sample(model,.8)}})()}}
+/* ================= Lemo-style: 99 film looks (33 looks x 3 moods), ersoub's own list ================= */
+var LOOKS=[["Film noir","black and white, hard shadows, rain on glass","#111111","#eeeeee"],["War documentary","desaturated archival look, film grain, handheld","#4a4a3c","#c9b98a"],["Symmetrical pastel","centered framing, pastel set design, deadpan","#f4b6c2","#a8d8ea"],["Cyberpunk neon","neon signs, wet streets, night city","#ff00aa","#00e5ff"],["Whiteboard explainer","hand-drawn marker lines on white, simple icons","#ffffff","#2b6cb0"],["Retro VHS","scanlines, tracking glitches, soft focus","#ff3b6b","#3b82f6"],["Warm 2D animation","painterly backgrounds, soft light, expressive characters","#ffb347","#6c9a8b"],["Flat motion graphics","geometric shapes, bold colors, smooth easing","#ff6b6b","#4ecdc4"],["Silent film","grain, flicker, intertitle cards, fast motion","#d9d2c0","#222222"],["Nature documentary","macro shots, golden hour, calm narration","#e0a030","#3f6b3f"],["Space opera","nebulae, starfields, lens flares, epic scale","#5b2a86","#00bcd4"],["Medieval manuscript","gold leaf, parchment, illuminated borders","#c9a227","#7a1f1f"],["Western","dust, wide landscapes, sun glare, close-ups on eyes","#c68642","#f2d6a2"],["Horror","low light, slow push-in, long silences","#0b0b0b","#8b0000"],["Clay stop-motion","handmade textures, visible fingerprints, 12 fps","#d98c5f","#7fb3d5"],["Kinetic calligraphy","Arabic letters moving to the rhythm of the voice","#0d1b2a","#e0b84c"],["Isometric diorama","tiny 3D world, tilt-shift, cheerful details","#6ab04c","#f9ca24"],["Watercolor storybook","wet edges, paper texture, gentle drift","#a2d5f2","#f6c1c1"],["News broadcast","lower thirds, ticker, studio lighting","#0033a0","#e60026"],["Music video","fast cuts, strong color grading, beat-synced","#ff9f1c","#2ec4b6"],["Ink wash","sumi-e brush strokes, negative space, slow reveals","#1a1a1a","#f2efe6"],["Pixel art","16-bit sprites, limited palette, chiptune feel","#306230","#9bbc0f"],["Blueprint","white technical lines on blue, measurements","#0b3d91","#ffffff"],["Paper cutout","layered paper, soft shadows, parallax","#f08a5d","#3d5a80"],["Vintage postcard","faded colors, travel typography, soft vignette","#d4a373","#588157"],["Dreamy pastel anime","soft glow, sparkles, wind in hair","#ffc8dd","#bde0fe"],["Brutalist architecture","raw concrete, long takes, strong geometry","#888888","#222222"],["Golden-age Arabic cinema","black and white, dramatic close-ups, theatrical lighting","#222222","#dddddd"],["Heist thriller","cold teal and orange, quick cuts, ticking clock","#008080","#ff8c00"],["Scandinavian minimal","white space, natural light, quiet pacing","#f5f5f0","#8aa399"],["Glitch art","RGB split, datamosh, broken frames","#ff0055","#00ffcc"],["Comic book","halftone dots, bold outlines, speech-bubble captions","#ffd60a","#d00000"],["Interview documentary","static frame, soft key light, honest pauses","#2f3e46","#cad2c5"]];
+var MOODS=[["Bright and clean","high-key lighting, lifted shadows, saturated colors"],["Dark and moody","low-key lighting, deep shadows, muted colors"],["Vintage and faded","washed colors, warm tint, soft grain"]];
+function opuscar(h){
+ h.appendChild(el("p","tn","99 visual styles = 33 looks × 3 moods. This list is ersoub's own (it is not the Lemo-Opuscar catalogue). Pick a style and give your story; ersoub writes a shot-by-shot prompt to paste into any video or image tool."));
+ var sel=el("select"),mood=el("select");LOOKS.forEach(function(l,i){var o=el("option",null,l[0]);o.value=i;sel.appendChild(o)});MOODS.forEach(function(m,i){var o=el("option",null,m[0]);o.value=i;mood.appendChild(o)});h.appendChild(sel);h.appendChild(mood);
+ var chip=el("div","tn","");chip.style.cssText="display:flex;align-items:center;gap:10px";var sw=el("span");sw.style.cssText="width:90px;height:22px;border-radius:6px;border:1px solid #444;flex:none";var tx=el("span","");chip.appendChild(sw);chip.appendChild(tx);h.appendChild(chip);
+ var st=el("textarea");st.placeholder="Your story or topic (e.g. The story of Ibn al-Haytham and the camera obscura)";h.appendChild(st);
+ var du=el("select");[["15","15 seconds"],["30","30 seconds"],["60","60 seconds"],["120","2 minutes"]].forEach(function(d){var x=el("option",null,d[1]);x.value=d[0];du.appendChild(x)});h.appendChild(du);
+ var out=el("div","tout","");
+ function info(){var l=LOOKS[sel.value],m=MOODS[mood.value];sw.style.background="linear-gradient(90deg,"+l[2]+","+l[3]+")";tx.textContent="Style #"+(+sel.value*3+(+mood.value)+1)+" of 99 — "+l[1]+"; "+m[1]}
+ sel.onchange=mood.onchange=info;info();
+ btn(h,"Build prompt",function(){var l=LOOKS[sel.value],m=MOODS[mood.value],sec=+du.value,n=Math.max(3,Math.min(8,Math.round(sec/8)));
+  var s="Create a "+sec+"-second short film.\nStyle: "+l[0]+" — "+l[1]+". Mood: "+m[0]+" ("+m[1]+").\nColor palette: "+l[2]+" and "+l[3]+" as the main colors.\nStory: "+(st.value.trim()||"(write your story)")+"\n\nStructure ("+n+" shots, about "+Math.round(sec/n)+" seconds each):\n";
+  for(var i=1;i<=n;i++)s+="Shot "+i+": "+(i===1?"opening hook":i===n?"closing image":"one clear idea")+" — shot type, camera movement, lighting, on-screen text, narration line.\n";
+  s+="\nKeep the same style, palette and mood in every shot.";out.textContent=s});
+ btn(h,"Random style",function(){sel.value=Math.floor(Math.random()*LOOKS.length);mood.value=Math.floor(Math.random()*3);info()});
+ var cp=btn(h,"Copy",function(){try{navigator.clipboard.writeText(out.textContent);cp.textContent="Copied ✓";setTimeout(function(){cp.textContent="Copy"},1200)}catch(e){}});h.appendChild(out)}
+/* ================= WarDoc: outline + a real video file recorded in the browser ================= */
+function wardoc(h){
+ h.appendChild(el("p","tn","Type a battle or war: ersoub looks it up (verified Wikipedia answer) and builds scenes. Or paste your own text below. Then make a real video file (WebM) with animated schematic maps, timeline and captions. The map is schematic, not geographic."));
+ var inp=el("input");inp.placeholder="e.g. معركة القادسية  /  Battle of Hattin";h.appendChild(inp);
+ var ta=el("textarea");ta.placeholder="…or paste your own text here (one sentence per scene)";h.appendChild(ta);
+ var go=btn(h,"Build outline",function(){build()});var out=el("div");h.appendChild(out);
+ var V=["Animated schematic map: the two sides","Timeline with the key date","Forces drawn as unit blocks","Battlefield terrain and movements","Outcome card","Closing image: the place today"];
+ var scenes=[];
+ function split(t){return (String(t).replace(/\s+/g," ").match(/[^.؟?!۔。]+[.؟?!۔。]?/g)||[t]).map(function(x){return x.trim()}).filter(function(x){return x.length>12}).slice(0,8)}
+ function show(q,ss){scenes=ss.map(function(s,i){return{text:s,vis:i%6,title:V[i%6]}});out.textContent="";
+  out.appendChild(el("div","tn","Outline: "+q+" — "+scenes.length+" scenes"));
+  scenes.forEach(function(s,i){var c=el("div","scene");c.appendChild(el("b",null,"Scene "+(i+1)+" — "+s.title));c.appendChild(el("span",null,s.text));out.appendChild(c)});
+  var vb=btn(out,"🎬 Make video",function(){makeVideo(scenes,q,vbox,vb)});var vbox=el("div");out.appendChild(vbox)}
+ function build(){var pasted=ta.value.trim(),q=inp.value.trim()||"Documentary";
+  if(pasted){var ss=split(pasted);if(!ss.length){out.textContent="Write longer sentences.";return}show(q,ss);return}
+  if(!inp.value.trim())return;out.textContent="…";
+  fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:"tutor",lang:"ar",messages:[{role:"user",content:"ما هي "+q}]})})
+  .then(function(r){return r.json()}).then(function(d){var t=String(d.text||"").split("\n\n")[0];out.textContent="";
+   if(!t||d.none||/لم أجد|لا أعرف|لست متأكد/.test(t)){out.appendChild(el("div","tout","No verified source found. Try the full official name, or paste your own text above."));return}
+   show(q,split(t))}).catch(function(){out.textContent="";out.appendChild(el("div","tout","Could not reach the server. Try again."))})}
+ function drawFrame(g,W,H,s,u,i,N,rtl){var t=u;g.fillStyle="#0b0d10";g.fillRect(0,0,W,H);
+  var ease=function(x){return x*x*(3-2*x)};
+  if(s.vis===0){g.strokeStyle="#1d2630";g.lineWidth=1;for(var x=0;x<W;x+=40){g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}for(var y=0;y<H;y+=40){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+   var a=ease(Math.min(1,t*1.4));g.fillStyle="rgba(60,120,220,.85)";g.beginPath();g.arc(110+a*140,150,34,0,6.28);g.fill();g.fillStyle="rgba(210,70,60,.85)";g.beginPath();g.arc(530-a*140,170,34,0,6.28);g.fill();
+   g.strokeStyle="#fff";g.lineWidth=3;g.beginPath();g.moveTo(150+a*140,150);g.lineTo(200+a*140,150);g.moveTo(490-a*140,170);g.lineTo(440-a*140,170);g.stroke()}
+  else if(s.vis===1){g.strokeStyle="#6b7a8a";g.lineWidth=4;g.beginPath();g.moveTo(60,150);g.lineTo(580,150);g.stroke();for(var k=0;k<5;k++){g.fillStyle="#6b7a8a";g.beginPath();g.arc(60+k*130,150,7,0,6.28);g.fill()}var px=60+ease(t)*390;g.fillStyle="#ffd166";g.beginPath();g.arc(px,150,13,0,6.28);g.fill();g.fillStyle="#999";g.font="13px sans-serif";g.fillText("key date",px-24,120)}
+  else if(s.vis===2){var n=Math.floor(ease(Math.min(1,t*1.3))*40);for(var j=0;j<40;j++){g.fillStyle=j<n?(j<20?"#3c78dc":"#d2463c"):"#1b222a";g.fillRect(70+(j%20)*26,j<20?90:170,20,30)}}
+  else if(s.vis===3){g.strokeStyle="#3a4a3a";g.lineWidth=2;for(var r=0;r<4;r++){g.beginPath();for(var x2=0;x2<=W;x2+=8){var yy=70+r*40+Math.sin(x2/60+r)*14;if(x2===0)g.moveTo(x2,yy);else g.lineTo(x2,yy)}g.stroke()}
+   var b=ease(Math.min(1,t*1.3));g.strokeStyle="#4da3ff";g.lineWidth=4;g.beginPath();g.moveTo(40,200);g.lineTo(40+b*230,150);g.stroke();g.strokeStyle="#e0564a";g.beginPath();g.moveTo(600,110);g.lineTo(600-b*230,150);g.stroke()}
+  else if(s.vis===4){g.globalAlpha=ease(Math.min(1,t*2));g.fillStyle="#ffd166";g.font="bold 46px sans-serif";g.textAlign="center";g.fillText("RESULT",W/2,150);g.textAlign="start";g.globalAlpha=1}
+  else{var gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#1b2a49");gr.addColorStop(Math.min(1,.4+t*.4),"#d98c5f");gr.addColorStop(1,"#0b0d10");g.fillStyle=gr;g.fillRect(0,0,W,H);g.fillStyle="#0b0d10";g.beginPath();g.moveTo(0,260);g.lineTo(160,200);g.lineTo(300,250);g.lineTo(460,190);g.lineTo(W,250);g.lineTo(W,H);g.lineTo(0,H);g.fill()}
+  g.fillStyle="#9aa7b4";g.font="13px sans-serif";g.textAlign="start";g.fillText("Scene "+(i+1)+" / "+N+"  ·  "+s.title,16,22);
+  g.fillStyle="rgba(0,0,0,.62)";g.fillRect(0,H-118,W,118);g.fillStyle="#fff";g.font="20px sans-serif";g.direction=rtl?"rtl":"ltr";g.textAlign=rtl?"right":"left";
+  var shown=s.text.slice(0,Math.ceil(s.text.length*Math.min(1,t/.7))),L=wrap(g,shown,W-48);L.slice(-3).forEach(function(l,k){g.fillText(l,rtl?W-24:24,H-88+k*28)});g.direction="ltr";g.textAlign="start";
+  g.fillStyle="#2b6cb0";g.fillRect(0,H-4,W*((i+t)/N),4)}
+ function makeVideo(sc,title,box,vb){box.textContent="";
+  var W=640,H=360,cv=el("canvas");cv.width=W;cv.height=H;box.appendChild(cv);var g=cv.getContext("2d");var msg=el("div","tn","");box.appendChild(msg);
+  var mime=["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].filter(function(m){return window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m)})[0];
+  if(!mime||!cv.captureStream){msg.textContent="This browser cannot record video here. Use a recent Chrome, Edge or Firefox.";return}
+  var durs=sc.map(function(s){return Math.max(3,Math.min(8,s.text.length/12))*1000}),total=durs.reduce(function(a,b){return a+b},0);
+  var chunks=[],mr=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:2500000});vb.disabled=true;
+  mr.ondataavailable=function(e){if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=function(){vb.disabled=false;try{speechSynthesis.cancel()}catch(e){}var blob=new Blob(chunks,{type:"video/webm"}),url=URL.createObjectURL(blob);box.textContent="";var v=el("video");v.src=url;v.controls=true;v.style.cssText="width:100%;border-radius:12px;margin-top:8px";box.appendChild(v);var a=el("a","tb","⬇ Download video (.webm)");a.href=url;a.download=(title||"documentary").replace(/[^\w؀-ۿ]+/g,"_")+".webm";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";box.appendChild(a);box.appendChild(el("div","tn","Size: "+(blob.size/1048576).toFixed(1)+" MB · "+Math.round(total/1000)+" seconds"))};
+  var my=++live,t0=performance.now(),cur=-1;mr.start(500);
+  (function f(now){if(my!==live||!cv.isConnected){try{mr.stop()}catch(e){}return}var el0=now-t0,acc=0,i=0;while(i<sc.length-1&&el0>=acc+durs[i]){acc+=durs[i];i++}
+   var u=Math.min(1,(el0-acc)/durs[i]);drawFrame(g,W,H,sc[i],u,i,sc.length,AR.test(sc[i].text));msg.textContent="Recording… "+Math.min(100,Math.round(100*el0/total))+"%";
+   if(el0>=total){drawFrame(g,W,H,sc[sc.length-1],1,sc.length-1,sc.length,AR.test(sc[sc.length-1].text));setTimeout(function(){mr.stop()},300);return}requestAnimationFrame(f)})(t0)}}
+/* ================= Rapier: real 3D (three.js + Rapier from a CDN), 2D fallback ================= */
+function rapier2d(h){
  var cv=el("canvas");cv.width=520;cv.height=320;h.appendChild(cv);
  var gl=el("label","tn","Gravity");var gr=el("input");gr.type="range";gr.min=0;gr.max=30;gr.value=12;gl.appendChild(gr);h.appendChild(gl);
  var bl=el("label","tn","Bounce");var br=el("input");br.type="range";br.min=0;br.max=100;br.value=70;bl.appendChild(br);h.appendChild(bl);
- var clr=el("button","tb","Clear");h.appendChild(clr);
- var g=cv.getContext("2d"),W=520,H=320,B=[],my=++live;
+ var g=cv.getContext("2d"),W=520,H=320,B=[],my=++live;btn(h,"Clear",function(){B.length=0});
  function add(x,y){B.push({x:x,y:y,vx:(Math.random()-.5)*160,vy:0,r:10+Math.random()*14,c:"hsl("+(Math.random()*360|0)+",70%,60%)"});if(B.length>60)B.shift()}
- cv.onclick=function(e){var r=cv.getBoundingClientRect();add((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)};
- clr.onclick=function(){B.length=0};
- for(var i=0;i<6;i++)add(60+i*80,40+i*10);
- var last=performance.now();
- (function loop(now){if(my!==live||!cv.isConnected)return;var dt=Math.min(.03,(now-last)/1000);last=now;
-  var G=gr.value*30,E=br.value/100;
-  B.forEach(function(b){b.vy+=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
-   if(b.y+b.r>H){b.y=H-b.r;b.vy=-b.vy*E;b.vx*=.99;if(Math.abs(b.vy)<8)b.vy=0}
-   if(b.x-b.r<0){b.x=b.r;b.vx=-b.vx*E}if(b.x+b.r>W){b.x=W-b.r;b.vx=-b.vx*E}if(b.y-b.r<0){b.y=b.r;b.vy=-b.vy*E}});
-  for(var i=0;i<B.length;i++)for(var j=i+1;j<B.length;j++){var a=B[i],c=B[j],dx=c.x-a.x,dy=c.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||.01,m=a.r+c.r;
-   if(d<m){var nx=dx/d,ny=dy/d,o=(m-d)/2;a.x-=nx*o;a.y-=ny*o;c.x+=nx*o;c.y+=ny*o;
-    var rv=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;if(rv<0){var jx=-(1+E)*rv/2;a.vx-=jx*nx;a.vy-=jx*ny;c.vx+=jx*nx;c.vy+=jx*ny}}}
-  g.fillStyle="#0a0a0a";g.fillRect(0,0,W,H);B.forEach(function(b){g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.r,0,6.2832);g.fill()});
-  requestAnimationFrame(loop)})(last)}
-/* ---- charGPT-lite: character n-gram model trained in the browser ---- */
-function chargpt(h){
- h.appendChild(el("p","tn","A tiny character-level language model (n-gram) trained right here on the text below. It shows the idea behind charGPT: learn which character follows which, then generate. It is NOT a 10M-parameter GPT."));
- var ta=el("textarea");ta.value="العلم نور والجهل ظلام. من جدّ وجد ومن زرع حصد. الطالب المجتهد يحب المعرفة ويسأل كثيرا. القراءة غذاء العقل والكتابة تثبت الفكر. اطلب العلم من المهد الى اللحد. الوقت كالسيف ان لم تقطعه قطعك. ";
- h.appendChild(ta);
- var o=el("select");[2,3,4,5].forEach(function(n){var x=el("option",null,"Context: "+n+" characters");x.value=n;if(n===3)x.selected=true;o.appendChild(x)});h.appendChild(o);
- var run=el("button","tb","Train & generate");h.appendChild(run);var out=el("div","tout","");h.appendChild(out);
- run.onclick=function(){var t=ta.value.replace(/\s+/g," "),n=+o.value;if(t.length<n+20){out.textContent="Write a longer training text (at least 40 characters).";return}
-  var M={};for(var i=0;i+n<t.length;i++){var k=t.substr(i,n),c=t[i+n];(M[k]=M[k]||[]).push(c)}
-  var keys=Object.keys(M),k=t.substr(0,n),s=k;
-  for(var j=0;j<260;j++){var nx=M[k];if(!nx){k=keys[Math.random()*keys.length|0];s+=" ";continue}s+=nx[Math.random()*nx.length|0];k=s.slice(-n)}
-  out.textContent=s+"\n\n— trained on "+t.length+" characters, "+keys.length+" contexts."}}
-/* ---- Opuscar-lite: film style prompt builder ---- */
-function opuscar(h){
- h.appendChild(el("p","tn","ersoub's own list of visual film styles (not the 99 styles of the Lemo-Opuscar project). Pick a style and a story; you get a ready prompt to paste into any video or image tool."));
- var S=["Film noir (black and white, hard shadows)","Epic war documentary (archival, desaturated)","Wes-Anderson-like symmetry (pastel, centered)","Cyberpunk neon night","Hand-drawn whiteboard explainer","Retro 80s VHS","Studio-style 2D animation (warm colors)","Minimal motion graphics (flat shapes)","Silent-film era (grain, title cards)","Nature documentary (macro, golden light)","Sci-fi space opera","Medieval manuscript illumination","Western (dusty, wide shots)","Horror (low light, slow zoom)","Clay stop-motion","Arabic calligraphy kinetic text","Isometric 3D diorama","Watercolor storybook","News broadcast (lower thirds)","Music video (fast cuts, color grading)"];
- var sel=el("select");S.forEach(function(s,i){var x=el("option",null,s);x.value=i;sel.appendChild(x)});h.appendChild(sel);
- var st=el("textarea");st.placeholder="Your story or topic (e.g. The story of Ibn al-Haytham and the camera obscura)";h.appendChild(st);
- var du=el("select");[["15","15 seconds"],["30","30 seconds"],["60","60 seconds"],["120","2 minutes"]].forEach(function(d){var x=el("option",null,d[1]);x.value=d[0];du.appendChild(x)});h.appendChild(du);
- var run=el("button","tb","Build prompt"),cp=el("button","tb","Copy");h.appendChild(run);h.appendChild(cp);var out=el("div","tout","");h.appendChild(out);
- run.onclick=function(){var s=S[sel.value];out.textContent="Create a "+du.value+"-second short film.\nStyle: "+s+".\nStory: "+(st.value.trim()||"(write your story)")+".\nStructure: opening hook (first 3 seconds), 3 to 5 scenes with one idea each, a closing image.\nFor every scene give: shot type, camera movement, lighting, color palette, on-screen text, and narration line.\nKeep the same visual style in all shots."};
- cp.onclick=function(){try{navigator.clipboard.writeText(out.textContent);cp.textContent="Copied ✓";setTimeout(function(){cp.textContent="Copy"},1200)}catch(e){}}}
-/* ---- WarDoc-lite: documentary outline from the verified Wikipedia answer ---- */
-function wardoc(h){
- h.appendChild(el("p","tn","Type a battle or war. ersoub looks it up (Wikipedia, verified) and turns the facts into a documentary outline: scenes, narration and a visual idea for each. It does not render a video."));
- var inp=el("input");inp.placeholder="e.g. معركة القادسية  /  Battle of Hattin";h.appendChild(inp);
- var run=el("button","tb","Build outline");h.appendChild(run);var out=el("div",null,"");h.appendChild(out);
- var V=["Animated map showing the two sides","Timeline bar with the key date","Archival-style illustration of the forces","Close-up map of the battlefield and movements","Text card with the outcome","Closing image: the place today"];
- run.onclick=function(){var q=inp.value.trim();if(!q)return;out.textContent="…";
-  fetch("/api",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:"tutor",lang:"ar",messages:[{role:"user",content:"ما هي "+q}]})})
-  .then(function(r){return r.json()}).then(function(d){var t=String(d.text||"").replace(/\s+/g," ").trim();
-   out.textContent="";if(!t||/لم أجد|I did not find|couldn/i.test(t)){out.appendChild(el("div","tout","No verified source found for this topic. Try the full official name."));return}
-   var ss=(t.match(/[^.؟?!۔。]+[.؟?!۔。]?/g)||[t]).map(function(x){return x.trim()}).filter(function(x){return x.length>12}).slice(0,6);
-   out.appendChild(el("div","tn","Documentary outline: "+q+" — "+ss.length+" scenes (about "+ss.length*20+" seconds of narration)"));
-   ss.forEach(function(s,i){var c=el("div","scene");c.appendChild(el("b",null,"Scene "+(i+1)+" — "+V[i%V.length]));c.appendChild(el("span",null,s));out.appendChild(c)});
-   out.appendChild(el("div","tn","Source: verified Wikipedia answer. Check the facts before publishing."))})
-  .catch(function(){out.textContent="";out.appendChild(el("div","tout","Could not reach the server. Try again."))})}}
-var REG={manim:["Manim-lite: animated math",manim],r3rapier:["Physics playground (2D)",rapier],chargpt:["charGPT-lite: tiny language model",chargpt],opuscar:["Film style prompt builder",opuscar],wardoc:["Documentary outline builder",wardoc]};
+ cv.onclick=function(e){var r=cv.getBoundingClientRect();add((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)};for(var i=0;i<6;i++)add(60+i*80,40+i*10);var last=performance.now();
+ (function loop(now){if(my!==live||!cv.isConnected)return;var dt=Math.min(.03,(now-last)/1000);last=now;var G=gr.value*30,E=br.value/100;
+  B.forEach(function(b){b.vy+=G*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.y+b.r>H){b.y=H-b.r;b.vy=-b.vy*E;b.vx*=.99;if(Math.abs(b.vy)<8)b.vy=0}if(b.x-b.r<0){b.x=b.r;b.vx=-b.vx*E}if(b.x+b.r>W){b.x=W-b.r;b.vx=-b.vx*E}if(b.y-b.r<0){b.y=b.r;b.vy=-b.vy*E}});
+  for(var i=0;i<B.length;i++)for(var j=i+1;j<B.length;j++){var a=B[i],c=B[j],dx=c.x-a.x,dy=c.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||.01,m=a.r+c.r;if(d<m){var nx=dx/d,ny=dy/d,o=(m-d)/2;a.x-=nx*o;a.y-=ny*o;c.x+=nx*o;c.y+=ny*o;var rv=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;if(rv<0){var jx=-(1+E)*rv/2;a.vx-=jx*nx;a.vy-=jx*ny;c.vx+=jx*nx;c.vy+=jx*ny}}}
+  g.fillStyle="#0a0a0a";g.fillRect(0,0,W,H);B.forEach(function(b){g.fillStyle=b.c;g.beginPath();g.arc(b.x,b.y,b.r,0,6.2832);g.fill()});requestAnimationFrame(loop)})(last)}
+function rapier(h){
+ var note=el("p","tn","Loading the 3D engine (three.js + Rapier)…");h.appendChild(note);var my=++live;
+ (async function(){try{
+  var T=await import("https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js");
+  var RM=await import("https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js");var R=RM.default||RM;await R.init();
+  if(my!==live||!h.isConnected)return;
+  note.textContent="Real 3D physics: three.js renders, Rapier simulates. Drag to rotate the view.";
+  var W=560,H=340,cv=el("canvas");cv.width=W;cv.height=H;h.appendChild(cv);cv.style.touchAction="none";
+  var ren=new T.WebGLRenderer({canvas:cv,antialias:true});ren.setSize(W,H,false);ren.setClearColor(0x0a0a0a);
+  var sc=new T.Scene(),cam=new T.PerspectiveCamera(50,W/H,.1,100);sc.add(new T.AmbientLight(0xffffff,.65));var dl=new T.DirectionalLight(0xffffff,.9);dl.position.set(5,10,5);sc.add(dl);
+  var world=new R.World({x:0,y:-9.81,z:0}),gm=new T.Mesh(new T.BoxGeometry(14,.4,14),new T.MeshStandardMaterial({color:0x2a3340}));gm.position.y=-.2;sc.add(gm);
+  world.createCollider(R.ColliderDesc.cuboid(7,.2,7).setTranslation(0,-.2,0).setRestitution(.4));
+  var B=[];function drop(kind){var x=(Math.random()-.5)*5,z=(Math.random()-.5)*5,y=6+Math.random()*3,rb=world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x,y,z)),m,col;
+   if(kind==="ball"){var r=.35+Math.random()*.3;col=R.ColliderDesc.ball(r).setRestitution(.6);m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshStandardMaterial({color:new T.Color().setHSL(Math.random(),.7,.55)}))}
+   else{var s=.3+Math.random()*.35;col=R.ColliderDesc.cuboid(s,s,s).setRestitution(.3);m=new T.Mesh(new T.BoxGeometry(2*s,2*s,2*s),new T.MeshStandardMaterial({color:new T.Color().setHSL(Math.random(),.7,.55)}))}
+   world.createCollider(col,rb);sc.add(m);B.push({rb:rb,m:m});if(B.length>90){var o=B.shift();world.removeRigidBody(o.rb);sc.remove(o.m)}}
+  btn(h,"Drop ball",function(){drop("ball")});btn(h,"Drop box",function(){drop("box")});btn(h,"Drop 10",function(){for(var i=0;i<10;i++)drop(i%2?"ball":"box")});btn(h,"Clear",function(){B.forEach(function(o){world.removeRigidBody(o.rb);sc.remove(o.m)});B.length=0});
+  var az=.7,el2=.5,dist=14,drag=null;cv.onpointerdown=function(e){drag=[e.clientX,e.clientY]};window.addEventListener("pointerup",function(){drag=null});cv.onpointermove=function(e){if(!drag)return;az-=(e.clientX-drag[0])*.008;el2=Math.max(.1,Math.min(1.4,el2+(e.clientY-drag[1])*.006));drag=[e.clientX,e.clientY]};
+  for(var i=0;i<8;i++)drop(i%2?"ball":"box");
+  (function loop(){if(my!==live||!cv.isConnected){try{ren.dispose()}catch(e){}return}world.step();B.forEach(function(o){var t=o.rb.translation(),q=o.rb.rotation();o.m.position.set(t.x,t.y,t.z);o.m.quaternion.set(q.x,q.y,q.z,q.w)});
+   cam.position.set(dist*Math.cos(el2)*Math.sin(az),dist*Math.sin(el2),dist*Math.cos(el2)*Math.cos(az));cam.lookAt(0,1,0);ren.render(sc,cam);requestAnimationFrame(loop)})();
+ }catch(e){if(my!==live||!h.isConnected)return;note.textContent="The 3D engine could not load (it needs internet access to cdn.jsdelivr.net and WebGL). Showing the 2D version: click the canvas to drop a ball.";rapier2d(h)}})()}
+var REG={manim:["Manim: animated math scenes",manim],r3rapier:["Rapier: 3D physics",rapier],chargpt:["charGPT: a tiny neural network",chargpt],opuscar:["Film style builder (99 styles)",opuscar],wardoc:["War documentary video maker",wardoc]};
 window.ersoubTools={has:function(id){return !!REG[id]},open:function(id){var r=REG[id];if(!r)return;
  var bg=$("tlBg");if(!bg){bg=el("div");bg.id="tlBg";bg.innerHTML='<div id="tlBox"><h3><span id="tlT"></span><button type="button" class="tx" id="tlX" aria-label="close">×</button></h3><div id="tlH"></div></div>';document.body.appendChild(bg);
   var close=function(){bg.className="";$("tlH").textContent="";live++};$("tlX").onclick=close;bg.onclick=function(e){if(e.target===bg)close()}}
