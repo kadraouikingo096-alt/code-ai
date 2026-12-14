@@ -56,8 +56,9 @@ function detectLang(s, fallback) {
   if (la === 0) return fallback;
   const fr = (s.match(/[àâçéèêëîïôùûüÿœ]|\b(le|la|les|des|est|que|qui|pour|une|un|je|tu|il|nous|vous|quoi|comment|pourquoi|bonjour|bonsoir|merci|salut|c'est|d'accord|avec|dans|sur|pas|mon|ma|mes|quel|quelle|où|ça)\b/gi) || []).length;
   const en = (s.match(/\b(the|is|are|what|how|why|who|you|and|of|to|in|for|hello|hi|thanks|please|can|do|does|an|i|my|me|it|this|that|with|about)\b/gi) || []).length;
-  if (fr > en) return "fr";
-  if (en > fr) return "en";
+  let en2 = 0; if (ENSET.size) for (const w of s.toLowerCase().split(/[^a-z']+/)) if (w.length >= 3 && ENSET.has(w)) en2++;
+  if (fr > en + en2) return "fr";
+  if (en + en2 > fr) return "en";
   return fallback === "fr" ? "fr" : "en";
 }
 // ---------- Arabic typed on an English keyboard ("gl djydv" = "لم يتغير") ----------
@@ -445,6 +446,7 @@ function pickText(q) {
 function localImage(q, lang) {
   const cols = []; for (const [re, c] of COLORS) { const m = q.match(re); if (m) cols.push([m.index, c]); }
   cols.sort((a, b) => a[0] - b[0]);
+  { const lc = lexColors(q); if (lc.length) { cols.length = 0; lc.forEach((h, i) => cols.push([i, h])); } }
   const main = cols[0] ? cols[0][1] : "#2563eb", acc = cols[1] ? cols[1][1] : (main === "#f8fafc" ? "#111827" : "#ffffff");
   const kind = (SHAPES.find(([, re]) => re.test(q)) || ["circle"])[0];
   const text = pickText(q);
@@ -504,11 +506,26 @@ function localGame(q, lang) {
 const IMG_INTENT = /^(ارسم|صمم|اصنع|أنشئ|انشئ|اعمل|اريد|أريد|اعطني|أعطني|draw|design|make|create|dessine|crée|cree|fais|画|设计|做)[\s\S]{0,80}(شعار|ملصق|بوستر|أيقونة|ايقونة|صورة|رسم|logo|poster|icon|image|picture|affiche|logo|标志|海报|图标|图片)/i;
 const GAME_INTENT = /(لعبة|العاب|ألعاب|game|jeu|游戏)/i;
 
+// ---- lexicon.json: extra words/letters (glossary, colors, scene objects, code snippets). Optional: server runs without it. ----
+let LEX = { ai: [], prog: [], colors: [], objects: [], styles: [], codeLangs: [], codeTasks: [], snippets: {}, letters: {}, enCommon: [] };
+try { LEX = Object.assign(LEX, JSON.parse(fs.readFileSync(path.join(__dirname, "lexicon.json"), "utf8"))); } catch (e) { /* missing file is fine */ }
+const LXL = LEX.letters || {};
+function lxNorm(t) {
+  let o = "";
+  for (const ch of String(t)) {
+    if (LXL.drop && LXL.drop.includes(ch)) continue;
+    o += (LXL.digits && LXL.digits[ch]) || (LXL.ligatures && LXL.ligatures[ch]) || (LXL.letters && LXL.letters[ch]) || ch;
+  }
+  return o;
+}
+
+// English words from the lexicon (used to recognise English text); words shared with French are skipped
+const ENSET = new Set((LEX.enCommon || []).map(w => String(w).toLowerCase()).filter(w => w.length >= 3 && !/^(son|plus|sur|dans|pas|mon|ton|est|les|des|une|que|qui|pour|avec|nous|vous|tout|bien|mais|dont|puis|sans|sous|fait|elle|lui|moi|toi|ces|ses|nos|vos|leur|dit|vie|pere|mere|roi|ami)$/.test(w)));
 // ---- Q&A file: many questions with several varied answers (edit qa.json to add more) ----
 const QA_FILE = path.join(__dirname, "qa.json");
 let QA = [];
 function qaNorm(t) {
-  return String(t || "").toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+  return lxNorm(String(t || "")).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
     .replace(/[^\p{L}\p{N}\s+]/gu, " ").replace(/\s+/g, " ").trim();
 }
 const QA_STOP = new Set(["ما", "هو", "هي", "ماهو", "ماهي", "يا", "لي", "لك", "في", "هل"]);
@@ -564,16 +581,191 @@ function qaFind(q) {
   if (best.a.length > 1 && i === best.last) i = (i + 1) % best.a.length;
   best.last = i; return best.a[i];
 }
+// ================= lexicon features =================
+const aNorm = s => String(s).toLowerCase().replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه");
+// -- glossary: "ما هو التوكن" / "what is a variable" / bare term
+const GLOSS = [];
+for (const e of [].concat(LEX.ai || [], LEX.prog || [])) {
+  const names = [].concat(e.ar || [], e.en || []).map(x => qaNorm(x)).filter(Boolean);
+  GLOSS.push({ names, e });
+}
+const GLOSS_ASK = /^(?:(?:ماذا|ما\s*هو|ما\s*هي|ما\s*هما|ماهو|ماهي|ما)\s*(?:معني|مفهوم|المقصود\s*ب|تعريف)?|(?:معني|مفهوم|تعريف|عرف|اشرح(?:\s*لي)?|وضح)|what\s*(?:is|are|does)|define|meaning\s*of|explain)\s*/;
+function glossFind(q, lang) {
+  if (lang !== "ar" || !GLOSS.length) return null;
+  let t = qaNorm(q); if (!t || t.length > 60) return null;
+  const asked = GLOSS_ASK.test(t);
+  t = t.replace(GLOSS_ASK, "").replace(/^(?:a|an|the)\s+/, "").replace(/\s+(?:mean|means|يعني)$/, "").trim();
+  if (!t) return null;
+  const cand = new Set([t]); if (t.startsWith("ال")) cand.add(t.slice(2)); else cand.add("ال" + t);
+  const fmt = e => { const nm = (e.ar && e.ar[0]) || e.en; return `**${nm}**${e.en ? " (" + (Array.isArray(e.en) ? e.en[0] : e.en) + ")" : ""}\n\n${e.def}`; };
+  for (const g of GLOSS) for (const n of g.names) if (cand.has(n)) return fmt(g.e);                    // exact name first
+  if (asked && t.length >= 4) for (const g of GLOSS) for (const n of g.names) if (n.length >= 4 && n.startsWith(t) && t.length >= n.length - 2) return fmt(g.e);
+  return null;
+}
+// -- colours (49 names in ar/en/fr) and scene objects
+const LXC = [];
+for (const c of LEX.colors || []) {
+  for (const n of [].concat(c.ar || [], c.en || [], c.fr || [])) {
+    const a = aNorm(n); LXC.push([a, c.hex]);
+    if (/^[\u0600-\u06FF]+$/.test(a)) {                         // feminine forms: احمر -> حمراء, برتقالي -> برتقاليه
+      if (a.startsWith("ا") && a.length >= 4 && a.length <= 6) LXC.push([a.slice(1) + "اء", c.hex]);
+      if (a.endsWith("ي")) LXC.push([a + "ه", c.hex]);
+    }
+  }
+}
+function lexColors(q) {
+  const t = " " + aNorm(q).replace(/[^\p{L}\p{N}\s#]/gu, " ") + " ";
+  const hits = [];
+  for (const [n, hex] of LXC) {
+    let i = 0;
+    while ((i = t.indexOf(n, i)) >= 0) {
+      const pre = t.slice(Math.max(0, i - 3), i), post = t[i + n.length];
+      const okPre = !/[\p{L}]$/u.test(t[i - 1] || " ") || /(^|\s)(?:ال|وال|بال|ب|و|ل)$/u.test(pre);
+      const okPost = !/[\p{L}]/u.test(post || " ") || (/[ةهيينتا]/.test(post) && false);
+      if ((okPre || /^[ا-ي]/.test(n) && /[\s]/.test(t[i - 1] || " ")) && okPost) hits.push([i, n.length, hex]);
+      i += n.length;
+    }
+  }
+  hits.sort((a, b) => b[1] - a[1]);
+  const keep = [];
+  for (const h of hits) if (!keep.some(k => h[0] < k[0] + k[1] && k[0] < h[0] + h[1])) keep.push(h);
+  keep.sort((a, b) => a[0] - b[0]);
+  return keep.map(k => k[2]);
+}
+const OBJ = (LEX.objects || []).map(o => ({ id: o.id, names: [].concat(o.ar || [], o.en || [], o.fr || []).map(aNorm) }));
+function sceneObjects(q) {
+  const t = " " + aNorm(q).replace(/[^\p{L}\p{N}\s]/gu, " ") + " ";
+  const hits = [];
+  for (const o of OBJ) for (const n of o.names) {
+    let i = 0;
+    while ((i = t.indexOf(n, i)) >= 0) {
+      const before = t[i - 1] || " ", after = t[i + n.length] || " ";
+      const preOk = !/\p{L}/u.test(before) || /(?:^|\s)(?:ال|وال|بال|و|ب|ل|لل)$/u.test(t.slice(Math.max(0, i - 3), i)) || /[\s]/.test(before);
+      const postOk = !/\p{L}/u.test(after) || (n.length >= 3 && /^(?:ات|ان|ين|ون|ه|ها|ا|s|es)(?![\p{L}])/u.test(t.slice(i + n.length, i + n.length + 3)));
+      if (preOk && postOk) { hits.push([i, o.id]); break; }
+      i += n.length;
+    }
+  }
+  hits.sort((a, b) => a[0] - b[0]);
+  const seen = new Set(), out = [];
+  for (const h of hits) if (!seen.has(h[1])) { seen.add(h[1]); out.push(h[1]); }
+  return out;
+}
+function sceneStyle(q) {
+  const t = " " + aNorm(q).replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ") + " ";
+  for (const s of LEX.styles || []) for (const n0 of [].concat(s.ar || [], s.en || [], s.fr || [])) {
+    const n = aNorm(n0);
+    if (t.includes(" " + n) || t.includes(" و" + n) || t.includes(" ال" + n) || t.includes(" وال" + n) || t.includes(" ب" + n)) return s.id;
+  }
+  return "";
+}
+function sceneSvg(objs, style, cols) {
+  const W = 480, H = 320, gy = 232, uid = Math.random().toString(36).slice(2, 7);
+  const set = new Set(objs);
+  const night = style === "night" || style === "neon" || (set.has("moon") && !set.has("sun") && style !== "minimal" && style !== "sunset");
+  const acc = cols[0] || "";
+  const skyTop = style === "minimal" ? "#f1f5f9" : style === "neon" ? "#050816" : style === "sunset" ? "#7c2d92" : night ? "#0b1d4a" : "#38bdf8";
+  const skyBot = style === "minimal" ? "#f8fafc" : style === "neon" ? "#150a3a" : style === "sunset" ? "#fb923c" : night ? "#1e3a8a" : "#bae6fd";
+  const sea = set.has("sea") || set.has("fish"), flat = style === "minimal";
+  const grassC = night || style === "neon" ? "#14532d" : flat ? "#cbd5e1" : "#22c55e";
+  const seaC = night || style === "neon" ? "#1e3a8a" : "#0ea5e9";
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs><linearGradient id="sk${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${skyTop}"/><stop offset="1" stop-color="${skyBot}"/></linearGradient><filter id="gl${uid}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect width="${W}" height="${H}" rx="24" fill="url(#sk${uid})"/>`;
+  const skyIds = ["sun", "moon", "cloud", "bird", "stars", "rainbow", "rocket"], landIds = ["mountain", "palm", "tree", "house", "flower", "car", "heart", "grass"];
+  const sky = objs.filter(o => skyIds.includes(o)), land = objs.filter(o => landIds.includes(o));
+  const skyX = [90, 370, 235, 150, 320, 60, 420];
+  const g = [];
+  if (night) { for (let i = 0; i < 26; i++) g.push(`<circle cx="${(i * 97 + 31) % W}" cy="${(i * 53 + 17) % 150}" r="${i % 3 ? 1 : 1.8}" fill="#fff" opacity=".85"/>`); }
+  sky.forEach((o, i) => {
+    const x = skyX[i % skyX.length], y = 55 + (i % 3) * 22;
+    if (o === "sun") g.push(`<g transform="translate(${x - 0} ${y})"><circle r="30" fill="#fde047"/>${[...Array(12)].map((_, k) => { const a = Math.PI / 6 * k; return `<line x1="${(38 * Math.cos(a)).toFixed(1)}" y1="${(38 * Math.sin(a)).toFixed(1)}" x2="${(52 * Math.cos(a)).toFixed(1)}" y2="${(52 * Math.sin(a)).toFixed(1)}" stroke="#fde047" stroke-width="4" stroke-linecap="round"/>`; }).join("")}</g>`);
+    else if (o === "moon") g.push(`<path d="M${x + 10} ${y - 30} A32 32 0 1 0 ${x + 10} ${y + 30} A24 24 0 1 1 ${x + 10} ${y - 30}Z" fill="#fef9c3"/>`);
+    else if (o === "cloud") g.push(`<g fill="${night ? "#cbd5e1" : "#fff"}" opacity=".95"><circle cx="${x}" cy="${y}" r="20"/><circle cx="${x + 24}" cy="${y - 8}" r="25"/><circle cx="${x + 50}" cy="${y}" r="19"/><rect x="${x - 18}" y="${y}" width="86" height="20" rx="10"/></g>`);
+    else if (o === "bird") g.push([0, 1, 2].map(k => `<path d="M${x + k * 34 - 12} ${y + k * 8} q6 -9 12 0 q6 -9 12 0" fill="none" stroke="${night ? "#e2e8f0" : "#1e293b"}" stroke-width="2.4" stroke-linecap="round"/>`).join(""));
+    else if (o === "stars") g.push([[60, 40], [150, 28], [250, 60], [340, 30], [430, 70], [200, 110]].map(([a, b]) => `<polygon points="${starPts(a, b, 9, 4)}" fill="#fde047"/>`).join(""));
+    else if (o === "rainbow") g.push(["#ef4444", "#f97316", "#facc15", "#22c55e", "#3b82f6", "#8b5cf6"].map((c, k) => `<path d="M${130 + k * 9} ${gy} A${110 - k * 9} ${110 - k * 9} 0 0 1 ${350 - k * 9} ${gy}" fill="none" stroke="${c}" stroke-width="9" opacity=".9"/>`).join(""));
+    else if (o === "rocket") g.push(`<g transform="translate(${x} ${y + 20}) rotate(35)"><path d="M0 -42 C16 -24 16 6 12 22 L-12 22 C-16 6 -16 -24 0 -42Z" fill="#e2e8f0"/><circle cy="-12" r="7" fill="#38bdf8"/><path d="M-12 8 L-26 26 L-12 22Z M12 8 L26 26 L12 22Z" fill="${acc || "#ef4444"}"/><path d="M-7 22 L0 46 L7 22Z" fill="#f97316"/></g>`);
+  });
+  if (set.has("sun") === false && style === "sunset") g.push(`<circle cx="240" cy="${gy - 6}" r="44" fill="#fde047" opacity=".9"/>`);
+  // back layer: mountains
+  const mountains = land.filter(o => o === "mountain");
+  const front = land.filter(o => o !== "mountain");
+  const nm = mountains.length;
+  mountains.forEach((_, i) => { const x = (i + 1) * W / (nm + 1) + (nm === 1 ? 70 : 0); g.push(`<polygon points="${x - 120},${gy} ${x},${gy - 130} ${x + 120},${gy}" fill="${night ? "#334155" : flat ? "#94a3b8" : "#78716c"}"/><polygon points="${x - 26},${gy - 100} ${x},${gy - 130} ${x + 26},${gy - 100} ${x + 10},${gy - 108} ${x},${gy - 98} ${x - 12},${gy - 108}" fill="#f8fafc"/>`); });
+  // ground / sea
+  if (sea) g.push(`<rect y="${gy}" width="${W}" height="${H - gy}" fill="${seaC}"/>` + [0, 1, 2, 3, 4, 5].map(k => `<path d="M${k * 90 - 20} ${gy + 14 + (k % 2) * 22} q15 -10 30 0 t30 0" fill="none" stroke="#e0f2fe" stroke-width="2" opacity=".7"/>`).join(""));
+  else g.push(`<rect y="${gy}" width="${W}" height="${H - gy}" fill="${grassC}"/>`);
+  if (sea && front.length) g.push(`<ellipse cx="${W / 2}" cy="${gy + 6}" rx="${70 + front.length * 40}" ry="14" fill="${night ? "#a8a29e" : "#fde68a"}"/>`);
+  const nf = front.length;
+  front.forEach((o, i) => {
+    const x = nf === 1 ? W / 2 : 70 + i * (W - 140) / (nf - 1), y = gy + (sea ? 4 : 18);
+    if (o === "tree") g.push(`<rect x="${x - 7}" y="${y - 54}" width="14" height="54" fill="#92400e"/><circle cx="${x}" cy="${y - 78}" r="32" fill="#16a34a"/><circle cx="${x - 22}" cy="${y - 60}" r="20" fill="#15803d"/><circle cx="${x + 22}" cy="${y - 60}" r="20" fill="#15803d"/>`);
+    if (o === "palm") g.push(`<path d="M${x} ${y} Q${x + 14} ${y - 50} ${x + 6} ${y - 92}" fill="none" stroke="#a16207" stroke-width="10" stroke-linecap="round"/>` + [-70, -35, 0, 35, 70].map(a => `<ellipse cx="${x + 6}" cy="${y - 100}" rx="34" ry="8" fill="#16a34a" transform="rotate(${a - 90} ${x + 6} ${y - 96}) translate(26 0)"/>`).join("") + `<circle cx="${x + 2}" cy="${y - 90}" r="5" fill="#7c2d12"/><circle cx="${x + 11}" cy="${y - 88}" r="5" fill="#7c2d12"/>`);
+    if (o === "house") g.push(`<rect x="${x - 42}" y="${y - 58}" width="84" height="58" fill="${acc || "#f59e0b"}"/><polygon points="${x - 52},${y - 58} ${x},${y - 100} ${x + 52},${y - 58}" fill="#b91c1c"/><rect x="${x - 10}" y="${y - 34}" width="20" height="34" fill="#78350f"/><rect x="${x + 18}" y="${y - 46}" width="16" height="16" fill="#bae6fd"/><rect x="${x - 34}" y="${y - 46}" width="16" height="16" fill="#bae6fd"/>`);
+    if (o === "flower") g.push(`<line x1="${x}" y1="${y}" x2="${x}" y2="${y - 38}" stroke="#15803d" stroke-width="4"/>` + [0, 1, 2, 3, 4, 5].map(k => `<circle cx="${(x + 11 * Math.cos(k * Math.PI / 3)).toFixed(1)}" cy="${(y - 46 + 11 * Math.sin(k * Math.PI / 3)).toFixed(1)}" r="8" fill="${acc || "#ec4899"}"/>`).join("") + `<circle cx="${x}" cy="${y - 46}" r="7" fill="#facc15"/>`);
+    if (o === "car") g.push(`<rect x="${x - 50}" y="${y - 28}" width="100" height="24" rx="8" fill="${acc || "#ef4444"}"/><path d="M${x - 30} ${y - 28} L${x - 20} ${y - 48} L${x + 22} ${y - 48} L${x + 34} ${y - 28}Z" fill="${acc || "#ef4444"}"/><path d="M${x - 24} ${y - 30} L${x - 16} ${y - 44} L${x - 2} ${y - 44} L${x - 2} ${y - 30}Z M${x + 2} ${y - 30} L${x + 2} ${y - 44} L${x + 18} ${y - 44} L${x + 26} ${y - 30}Z" fill="#bae6fd"/><circle cx="${x - 28}" cy="${y - 4}" r="11" fill="#111827"/><circle cx="${x + 28}" cy="${y - 4}" r="11" fill="#111827"/><circle cx="${x - 28}" cy="${y - 4}" r="4" fill="#9ca3af"/><circle cx="${x + 28}" cy="${y - 4}" r="4" fill="#9ca3af"/>`);
+    if (o === "heart") g.push(`<g transform="translate(0 ${-30})">${shapeSvg("heart", x, y - 20, 22, acc || "#ef4444")}</g>`);
+    if (o === "grass") g.push([...Array(9)].map((_, k) => `<path d="M${x - 40 + k * 10} ${y} q-3 -16 ${k % 2 ? 6 : -6} -24" fill="none" stroke="#15803d" stroke-width="3" stroke-linecap="round"/>`).join(""));
+  });
+  if (set.has("boat")) g.push(`<g transform="translate(${set.has("rocket") ? 120 : 300} ${gy + 26})"><path d="M-46 0 L46 0 L32 22 L-32 22Z" fill="${acc || "#b45309"}"/><line x1="0" y1="0" x2="0" y2="-62" stroke="#475569" stroke-width="4"/><polygon points="4,-60 4,-8 44,-8" fill="#f8fafc"/><polygon points="-4,-52 -4,-8 -30,-8" fill="#e2e8f0"/></g>`);
+  if (set.has("fish")) [[110, gy + 52, 1], [230, gy + 70, -1], [380, gy + 46, 1]].slice(0, 3).forEach(([x, y, d]) => g.push(`<g transform="translate(${x} ${y}) scale(${d} 1)"><ellipse rx="18" ry="10" fill="${acc || "#f97316"}"/><polygon points="-16,0 -30,-10 -30,10" fill="${acc || "#f97316"}"/><circle cx="9" cy="-2" r="2.4" fill="#111"/></g>`));
+  s += `<g${style === "neon" ? ' filter="url(#gl${uid})"' : ""}>` + g.join("") + "</g></svg>";
+  return s;
+}
+const SCENE_CAP = { ar: "تفضّل المشهد، يمكنك تحميله بصيغة SVG أو PNG. جرّب مثلاً: «ارسم بيتاً وشجرة وشمساً» أو «منظر ليلي فيه قمر ونجوم وبيت».", en: "Here is your scene — download it as SVG or PNG. Try: “draw a house, a tree and a sun”.", fr: "Voici ta scène — télécharge-la en SVG ou PNG. Essaie : « dessine une maison, un arbre et un soleil ».", zh: "这是你的场景，可下载为 SVG 或 PNG。试试：“画一座房子、一棵树和一个太阳”。" };
+function sceneImage(q, lang) {
+  const objs = sceneObjects(q); if (!objs.length) return null;
+  const poster = /ملصق|بوستر|شعار|logo|poster|affiche|海报/i.test(q);
+  const shapesOnly = objs.every(o => ["sun", "moon", "heart", "stars"].includes(o)) && SHAPES.some(([, re]) => re.test(q)) && !/منظر|مشهد|scene|landscape|paysage|风景/i.test(q);
+  if (poster || (shapesOnly && objs.length === 1)) return null;
+  return (SCENE_CAP[lang] || SCENE_CAP.ar) + "\n\n```svg\n" + sceneSvg(objs.slice(0, 7), sceneStyle(q), lexColors(q)) + "\n```";
+}
+const SCENE_VERB = /^(ارسم|ارسمي|صمم|اصنع|اعمل|draw|design|make|paint|dessine|fais|画)/i;
+// -- code snippets
+const LXRE = s => new RegExp("(?:^|[^\\p{L}\\p{N}+#])(?:ب|ل|و|فى|في)?(?:ال)?(?:" + aNorm(s) + ")(?![\\p{L}\\p{N}+#])", "iu");
+const CLANG = (LEX.codeLangs || []).map(l => { try { return { id: l.id, re: LXRE(l.re) }; } catch (e) { return null; } }).filter(Boolean);
+const CTASK = (LEX.codeTasks || []).map(t => { try { return { id: t.id, re: LXRE(t.re) }; } catch (e) { return null; } }).filter(Boolean);
+const TASK_ORDER = ["factorial", "fibonacci", "prime", "reverse", "sort", "fileread", "create", "select", "page", "button", "loop", "hello", "function"];
+const CODE_VERB = /(?:^|[^\p{L}])(?:ال|ب|ل)?(?:اكتب|اكتبي|اعطني|أعطني|اعطيني|اريد|أريد|مثال|امثله|أمثلة|كود|اكواد|برنامج|سكربت|سكريبت|برمج|كيف|write|code|example|script|program|snippet|how\s+(?:to|do)|show\s+me|écris|ecris|exemple|programme|comment)(?![\p{L}])/iu;
+const CODE_WORD = /(?:^|[^\p{L}])(?:ال|ب|ل)?(?:كود|اكواد|برنامج|سكربت|سكريبت|code|script|program|snippet|programme)(?![\p{L}])/iu;
+const LANG_NAME = { python: "Python", javascript: "JavaScript", cpp: "C++", java: "Java", csharp: "C#", php: "PHP", html: "HTML", css: "CSS", sql: "SQL", bash: "Bash" };
+const FENCE = { python: "python", javascript: "javascript", cpp: "cpp", java: "java", csharp: "csharp", php: "php", html: "html", css: "css", sql: "sql", bash: "bash" };
+const TASK_AR = { hello: "طباعة «Hello, World!»", loop: "حلقة تكرار من 1 إلى 10", function: "دالة تجمع رقمين", sort: "ترتيب قائمة أرقام", factorial: "حساب المضروب", fibonacci: "متتالية فيبوناتشي", prime: "اختبار العدد الأولي", reverse: "عكس نص", fileread: "قراءة ملف نصي", page: "صفحة ويب بسيطة", button: "زر يستجيب للضغط", select: "استعلام SELECT", create: "إنشاء جدول" };
+const CODE_INTRO = { ar: (t, l) => `تفضّل مثال **${TASK_AR[t] || t}** بلغة **${LANG_NAME[l]}**:`, en: (t, l) => `Here is an example (${t}) in ${LANG_NAME[l]}:`, fr: (t, l) => `Voici un exemple (${t}) en ${LANG_NAME[l]} :`, zh: (t, l) => `这是 ${LANG_NAME[l]} 示例（${t}）：` };
+function codeAnswer(q, lang, forced) {
+  if (!LEX.snippets || !Object.keys(LEX.snippets).length) return null;
+  const t = qaNorm(q).replace(/\+/g, "+"), tq = " " + aNorm(q).replace(/[؟?!،,.]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  const cl = CLANG.find(l => l.re.test(tq)); let tk = null;
+  for (const id of TASK_ORDER) { const c = CTASK.find(x => x.id === id); if (c && c.re.test(tq)) { tk = id; break; } }
+  const verb = CODE_VERB.test(q);
+  if (!forced && !(verb && (cl || (tk && CODE_WORD.test(q))))) return null;
+  if (!cl && !tk) return null;
+  let lid = cl ? cl.id : (tk === "page" || tk === "button" ? "html" : (tk === "select" || tk === "create") ? "sql" : "python");
+  if (!tk) {
+    const have = Object.keys(LEX.snippets).filter(k => LEX.snippets[k][lid]).map(k => TASK_AR[k] || k);
+    return lang === "ar" ? `أعرف أمثلة جاهزة بلغة **${LANG_NAME[lid]}** لـ: ${have.join("، ")}.\nاكتب مثلاً: «اكتب كود ${have[0]} بـ${LANG_NAME[lid]}».` : `I have ready examples in ${LANG_NAME[lid]} for: ${have.join(", ")}.`;
+  }
+  const sn = LEX.snippets[tk] || {};
+  if (!sn[lid]) {
+    const alt = Object.keys(sn).filter(k => !["html", "css", "sql", "bash"].includes(k) || k === lid).map(k => LANG_NAME[k]);
+    return lang === "ar" ? `هذا المثال غير متوفر عندي بلغة **${LANG_NAME[lid]}**، لكنه متوفر بـ: ${alt.join("، ")}.` : `That example is not available in ${LANG_NAME[lid]}; available in: ${alt.join(", ")}.`;
+  }
+  return (CODE_INTRO[lang] || CODE_INTRO.ar)(tk, lid) + "\n\n```" + FENCE[lid] + "\n" + sn[lid] + "\n```";
+}
 async function replyCore(b) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
   { const c = canned(b); if (c) return { text: c, silent: true }; }  // greetings / "who are you": instant
   const p = prepare(b), mode = String(b.mode || "");
-  if (mode === "image" || (p.q.length <= 120 && IMG_INTENT.test(p.q))) return { text: localImage(p.q, p.lang), silent: true };
+  if (mode === "image" || (p.q.length <= 160 && (IMG_INTENT.test(p.q) || (SCENE_VERB.test(p.q) && sceneObjects(p.q).length)))) {
+    const sc = p.q.length <= 200 && sceneImage(p.q, p.lang);
+    return { text: sc || localImage(p.q, p.lang), silent: true };
+  }
   const asksToCreateGame = p.q.length <= 160 && GAME_INTENT.test(p.q) && /^(اصنع|اعمل|أنشئ|انشئ|اريد|أريد|اعطني|أعطني|صمم|make|create|build|fais|crée|cree|做|写)/i.test(p.q);
   if (asksToCreateGame) return localGame(p.q, p.lang);
-  if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
   if (mode !== "image") { const r = p.q.length <= 120 && qaFind(p.q); if (r) return { text: r, silent: true }; }
+  { const ca = p.q.length <= 200 && codeAnswer(p.q, p.lang, mode === "code"); if (ca) return { text: ca, silent: true }; }
+  if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
+  { const gl = glossFind(p.q, p.lang); if (gl) return { text: gl, silent: true }; }
   const r = await answerFull(b);        // search + verification
   if (r && r.none && r.lang === "ar") { const sg = qaSuggest(p.q); if (sg.length) r.text += "\n\nهل تقصد أحد هذه الأسئلة؟\n" + sg.map(x => "• " + x).join("\n"); }
   return r;
