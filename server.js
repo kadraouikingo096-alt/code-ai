@@ -43,7 +43,22 @@ function prepare(b) {
   else { const s = new Set(STOP[lang]); query = query.split(/\s+/).filter(w => w && !s.has(w.toLowerCase())).join(" "); }
   return { lang, wl, q, query: query.trim() || q, fixed };
 }
-async function getJson(url) { try { const r = await fetch(url, { headers: UA }); return r.ok ? await r.json() : null; } catch (e) { return null; } }
+// Retry idea adapted from the Pi project (packages/ai/src/utils/retry.ts), MIT License, Copyright (c) 2026 Earendil Inc.:
+// transient failures (429, 5xx, timeouts) are retried with exponential backoff; other errors (404 ...) are not.
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504, 520, 524, 525]);
+async function getJson(url) {
+  for (let n = 0; n < 3; n++) {
+    let wait = 350 * 2 ** n + Math.floor(Math.random() * 150);
+    try {
+      const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) });
+      if (r.ok) return await r.json();
+      if (!RETRY_STATUS.has(r.status)) return null;
+      const ra = Number(r.headers.get("retry-after")); if (ra > 0 && ra <= 2) wait = ra * 1000;
+    } catch (e) { /* timeout or network error: retry */ }
+    if (n < 2) await new Promise(res => setTimeout(res, wait));
+  }
+  return null;
+}
 
 // ---------- language of the message (language-lock) ----------
 function detectLang(s, fallback) {
@@ -751,9 +766,103 @@ function codeAnswer(q, lang, forced) {
   }
   return (CODE_INTRO[lang] || CODE_INTRO.ar)(tk, lid) + "\n\n```" + FENCE[lid] + "\n" + sn[lid] + "\n```";
 }
+// ================= Developer Studio catalogue (79 languages, 15 templates) =================
+const DL = LEX.devlangs || [], DT = LEX.devtemplates || [];
+const DL_AMBIG = new Set(["c", "r", "v", "go", "move", "ada", "apex", "swift", "crystal", "scratch", "pascal", "julia", "ruby", "dart", "odin", "racket"]);
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const DLN = DL.map(l => {
+  const names = new Set([l.id, l.name.toLowerCase()]);
+  l.name.toLowerCase().split(/\s*[\/()]\s*/).filter(Boolean).forEach(x => names.add(x.trim()));
+  (l.al || []).forEach(x => names.add(x));
+  const arr = [...names].map(n => aNorm(n).replace(/[’']/g, "")).filter(Boolean).sort((a, b) => b.length - a.length);
+  return { l, ambig: DL_AMBIG.has(l.id), res: arr.map(n => new RegExp("(?:^|[^\\p{L}\\p{N}+#])(?:ب|ل|و|فى|في)?(?:ال)?" + escRe(n) + "(?![\\p{L}\\p{N}+#])", "iu")) };
+});
+const DCAT = [
+  ["game-gpu", /(العاب|لعبه|games?|gpu|رسوميات|shader|تظليل)/], ["web", /(ويب|web|مواقع|موقع|صفحات)/], ["mobile", /(هواتف|هاتف|موبايل|mobile|اندرويد|android|ايفون|ios|تطبيقات الجوال)/],
+  ["data-ai", /(ذكاء|ai\b|بيانات|data|تعلم الي|machine|علمي|احصاء)/], ["systems", /(انظمه|systems?|مدمجه|embedded|اداء)/], ["smart-contracts", /(عقود ذكيه|بلوكتشين|blockchain|smart contract|ايثريوم)/],
+  ["database-query", /(قواعد بيانات|database|استعلام|query)/], ["education", /(تعليم|اطفال|مبتدئ|education|beginner)/], ["config-markup", /(اعدادات|تنسيق|config|markup|توثيق)/],
+  ["functional", /(وظيفيه|functional)/], ["enterprise", /(مؤسس|بنوك|بنكيه|enterprise|شركات كبرى)/], ["scripting", /(سكربت|سكريبت|اتمته|script|automation)/], ["general", /(عامه|general)/]
+];
+const DCAT_AR = { "game-gpu": "الألعاب والرسوميات", web: "الويب", mobile: "الهواتف", "data-ai": "الذكاء الاصطناعي والبيانات", systems: "الأنظمة", "smart-contracts": "العقود الذكية", "database-query": "قواعد البيانات", education: "التعليم", "config-markup": "الإعدادات والتنسيق", functional: "البرمجة الوظيفية", enterprise: "أنظمة المؤسسات", scripting: "الأتمتة والسكربتات", general: "الأغراض العامة" };
+const TPL_KEY = [
+  ["game-html5-canvas", /(canvas|html5|متصفح|صائد|نجوم)/], ["game-python-pygame", /(pygame|بايجيم)/], ["game-godot-player", /(godot|جودو|gdscript)/], ["game-unity-player", /(unity|يونيتي)/], ["game-cpp-sfml", /sfml/],
+  ["video-ffmpeg-still", /(ken burns|تقريب|صوره الي فيديو|image to video|still)/], ["video-ffmpeg-slideshow", /(slideshow|شرايح|crossfade|xfade)/], ["video-ffmpeg-vertical", /(reels|shorts|عمودي|vertical|9:16)/],
+  ["image-python-pillow", /(pillow|ملصق|بطاقه|poster)/], ["image-javascript-svg", /(svg|رسوم متجهيه|vector)/], ["web-landing-page", /(هبوط|landing)/], ["api-node-http", /(node|نود|rest)/], ["api-python-fastapi", /(fastapi|فاست)/],
+  ["ai-python-rag-starter", /(rag|tf-?idf|محرك بحث|نصي محلي)/], ["cli-node-tool", /(cli|سطر الاوامر|سطر اوامر|terminal)/]
+];
+const FENCE_EXT = { html: "html", js: "javascript", py: "python", gd: "gdscript", cs: "csharp", cpp: "cpp" };
+function devAnswer(q, lang) {
+  if (!DL.length) return null;
+  const ar = lang === "ar", tq = " " + aNorm(q).replace(/[؟?!،,]/g, " ").replace(/\s+/g, " ").trim() + " ";
+  const explicitLang = /(^|\s)(لغه|لغات|language|languages|programming|بلغه|بلغات)(\s|$)/.test(tq);
+  // 1) languages mentioned in the question
+  const compareQ0 = /(الفرق بين|مقارنه|قارن|\bvs\b|versus|compare|difference)/.test(tq);
+  const found = [];
+  for (const d of DLN) { if (d.res.some(re => re.test(tq)) && (!d.ambig || explicitLang || compareQ0 || /(^|\s)(in|بلغه|بـ)\s/.test(tq))) found.push(d.l); }
+  const helloQ = /(hello\s*,?\s*world|هلو\s*و?ورلد|هالو\s*ورلد|مرحبا\s*يا\s*عالم|اول\s*برنامج|first program)/.test(tq);
+  const compareQ = /(الفرق بين|مقارنه|قارن|\bvs\b|versus|compare|difference|الافضل بين)/.test(tq);
+  const fmtLang = l => `**${l.name}** — ${l.domain}\n- ${ar ? "طريقة التشغيل" : "Runtime"}: ${l.runtime}\n- ${ar ? "أنماط البرمجة" : "Paradigms"}: ${l.par.join("، ")}\n- ${ar ? "الأنواع" : "Typing"}: ${l.typ}\n- ${ar ? "مدير الحزم" : "Package manager"}: ${l.pm}\n- ${ar ? "امتداد الملف" : "File extension"}: .${l.ext}`;
+  const hasTask = CTASK.some(c => c.re.test(tq) && c.id !== "hello");
+  if (found.length >= 2 && compareQ) return (ar ? "مقارنة سريعة:\n\n" : "Quick comparison:\n\n") + found.slice(0, 3).map(fmtLang).join("\n\n");
+  if (found.length && helloQ) { const l = found[0]; return (ar ? `مثال Hello World بلغة **${l.name}**:` : `Hello World in **${l.name}**:`) + "\n\n```" + (FENCE[l.id] || l.id.replace(/[^a-z]/g, "")) + "\n" + l.hello + "\n```"; }
+  if (found.length && !hasTask && !CODE_VERB.test(q) && (explicitLang || tq.trim().split(" ").length <= 5 || /(ما هي|ما هو|what is|about|عن|اخبرني|معلومات|tell me|شرح)/.test(tq))) {
+    const l = found[0];
+    return fmtLang(l) + "\n\n" + (ar ? "مثال بسيط:" : "Example:") + "\n\n```" + (FENCE[l.id] || l.id.replace(/[^a-z]/g, "")) + "\n" + l.hello + "\n```";
+  }
+  // 2) count / lists by field
+  if (/(كم|how many|عدد)/.test(tq) && /(لغه|language)/.test(tq) && /(برمج|programming|code)/.test(tq)) return ar ? `عندي معلومات عن **${DL.length}** لغة وتقنية برمجية، موزعة على ${Object.keys(DCAT_AR).length} مجالاً: ` + Object.values(DCAT_AR).join("، ") + ".\nاسأل مثلاً: «ما هي لغات الألعاب؟» أو «ما هي لغة Rust؟»." : `I know ${DL.length} programming languages and technologies.`;
+  if (/(لغات|لغه|languages?|افضل لغه|best language)/.test(tq) && /(برمج|programming|ل|for|في|مجال|code)/.test(tq)) {
+    for (const [c, re] of DCAT) if (re.test(tq)) {
+      const ls = DL.filter(l => l.cat === c); if (!ls.length) continue;
+      return ar ? `لغات **${DCAT_AR[c]}** (${ls.length}):\n` + ls.map(l => `- **${l.name}** — ${l.domain}`).join("\n") + "\n\nاكتب «ما هي لغة X؟» لتفاصيل أي منها." : `Languages (${c}):\n` + ls.map(l => `- ${l.name}: ${l.domain}`).join("\n");
+    }
+  }
+  // 2b) Developer Studio tool itself (start_here guide)
+  const G = LEX.devguide || {};
+  const dsQ = /(developer\s*studio|ديفلوبر\s*ستوديو|استوديو المطور|استوديو المطورين|developerstudio)/.test(tq);
+  const wantScaffold = /(scaffold|مشروع متكامل|هيكل مشروع|منشئ المشاريع|مجلد مشروع)/.test(tq);
+  const tplHit = TPL_KEY.filter(([, re]) => re.test(tq)).map(([id]) => id);
+  if (G.about && dsQ) return /(اوامر|commands?|كيف اشغل|كيف استخدم|تشغيل|how to (run|use)|usage)/.test(tq) ? G.cmds : G.about;
+  if (G.doctor && /(--doctor|فاحص البيئه|doctor)/.test(tq) && !/(دكتور|طبيب)/.test(tq)) return G.doctor;
+  if (wantScaffold && tplHit.length) {
+    const t = DT.find(x => x.id === (tplHit.find(id => DT.find(y => y.id === id && y.code)) || tplHit[0]));
+    if (t && t.code) {
+      const isNode = /\.js$/.test(t.file), isPy = /\.py$/.test(t.file), nm = t.id;
+      const files = { [t.file]: t.code, "README.md": `# ${t.title}\n\n${t.desc}\n\n## ${ar ? "المتطلبات" : "Requirements"}\n${t.req}\n`, ".gitignore": isNode ? "node_modules/\n.env\n" : isPy ? "__pycache__/\n*.pyc\n.venv/\n.env\n" : ".DS_Store\n" };
+      if (isNode) files["package.json"] = JSON.stringify({ name: nm, version: "1.0.0", private: true, scripts: { start: "node " + t.file } }, null, 2);
+      if (isPy) files["requirements.txt"] = /fastapi/i.test(t.req) ? "fastapi\nuvicorn\n" : /pillow/i.test(t.req) ? "Pillow\n" : /pygame/i.test(t.req) ? "pygame\n" : "# standard library only\n";
+      const fen = e => ({ js: "javascript", py: "python", html: "html", json: "json", md: "markdown", txt: "text" }[e] || "");
+      const tick = "```";
+      return (ar ? `مشروع **${nm}** (أنشئ المجلد ${nm}/ وضع فيه هذه الملفات):\n\n` : `Project **${nm}** (create the folder ${nm}/ with these files):\n\n`) + Object.entries(files).map(([f, c]) => `**${f}**\n${tick}${fen(f.split(".").pop())}\n${c}\n${tick}`).join("\n\n");
+    }
+  }
+  if (G.scaffold && wantScaffold) return G.scaffold;
+  // 3) templates
+  const tplIntent = /(قالب|قوالب|templates?|مشروع جاهز|ابدا مشروع|scaffold|starter|اعطني|اكتب|اريد|هات|اصنع|اعمل|سوي|كود)/.test(tq);
+  if (/(قوالب|templates|ماذا عندك من قوالب|الاقوالب)/.test(tq) && !TPL_KEY.some(([, re]) => re.test(tq))) {
+    const by = {}; DT.forEach(t => (by[t.cat] = by[t.cat] || []).push(t));
+    return (ar ? `عندي **${DT.length}** قالباً جاهزاً:\n\n` : `${DT.length} templates:\n\n`) + Object.keys(by).map(c => `**${c}**\n` + by[c].map(t => `- ${t.title}`).join("\n")).join("\n\n") + (ar ? "\n\nاطلب أحدها بوصفه، مثل: «قالب خادم API بـ Node» أو «قالب صفحة هبوط»." : "");
+  }
+  if (tplIntent) {
+    const hits = TPL_KEY.filter(([, re]) => re.test(tq)).map(([id]) => id);
+    let pick = null;
+    if (hits.length === 1) pick = hits[0];
+    else if (hits.length > 1) { const pref = hits.find(id => DT.find(t => t.id === id && t.code)); pick = pref || hits[0]; }
+    else if (/(لعبه|game)/.test(tq) && /(قالب|template|متصفح|ويب)/.test(tq)) pick = "game-html5-canvas";
+    if (pick && (hits.length || /(قالب|template)/.test(tq))) {
+      const t = DT.find(x => x.id === pick); if (!t) return null;
+      const head = `**${t.title}**\n${t.desc}\n- ${ar ? "اللغة" : "Language"}: ${t.lang}\n- ${ar ? "الملف" : "File"}: ${t.file}\n- ${ar ? "المتطلبات" : "Requirements"}: ${t.req}`;
+      if (!t.code) return head + "\n\n" + (ar ? "هذا القالب موجود في فهرسي بوصفه ومتطلباته، لكن كوده الكامل لم يُرفق بعد. ارفع ملف القالب وأضيفه." : "Full code for this template is not bundled yet.");
+      return head + "\n\n```" + (FENCE_EXT[t.file.split(".").pop()] || "") + "\n" + t.code + "\n```";
+    }
+  }
+  return null;
+}
 async function replyCore(b) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
+  { const pp = prepare(b);   // developer catalogue first for "hello world in X" and "template ..." (before greetings and game generators)
+    if (String(b.mode || "") !== "image" && pp.q.length <= 200 && /(hello\s*,?\s*world|هلو\s*و?ورلد|هالو\s*ورلد|قالب|قوالب|templates?\b|developer\s*studio|developerstudio|استوديو المطور|scaffold|فاحص البيئ)/i.test(pp.q)) { const da = devAnswer(pp.q, pp.lang); if (da) return { text: da, silent: true }; } }
   { const c = canned(b); if (c) return { text: c, silent: true }; }  // greetings / "who are you": instant
   const p = prepare(b), mode = String(b.mode || "");
   if (mode === "image" || (p.q.length <= 160 && (IMG_INTENT.test(p.q) || (SCENE_VERB.test(p.q) && sceneObjects(p.q).length)))) {
@@ -763,9 +872,10 @@ async function replyCore(b) {
   const asksToCreateGame = p.q.length <= 160 && GAME_INTENT.test(p.q) && /^(اصنع|اعمل|أنشئ|انشئ|اريد|أريد|اعطني|أعطني|صمم|make|create|build|fais|crée|cree|做|写)/i.test(p.q);
   if (asksToCreateGame) return localGame(p.q, p.lang);
   if (mode !== "image") { const r = p.q.length <= 120 && qaFind(p.q); if (r) return { text: r, silent: true }; }
+  { const gl = glossFind(p.q, p.lang); if (gl) return { text: gl, silent: true }; }
+  { const da = p.q.length <= 200 && mode !== "image" && devAnswer(p.q, p.lang); if (da) return { text: da, silent: true }; }
   { const ca = p.q.length <= 200 && codeAnswer(p.q, p.lang, mode === "code"); if (ca) return { text: ca, silent: true }; }
   if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
-  { const gl = glossFind(p.q, p.lang); if (gl) return { text: gl, silent: true }; }
   const r = await answerFull(b);        // search + verification
   if (r && r.none && r.lang === "ar") { const sg = qaSuggest(p.q); if (sg.length) r.text += "\n\nهل تقصد أحد هذه الأسئلة؟\n" + sg.map(x => "• " + x).join("\n"); }
   return r;
