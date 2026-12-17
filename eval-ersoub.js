@@ -14,7 +14,7 @@ function post(body) {
   });
 }
 const ask = q => post({ lang: "ar", messages: [{ role: "user", content: q }] });
-const tasks = { greetings: [], thanks: [], bye: [], identity: [], qa: [], glossary: [], code: [], images: [] };
+const tasks = { greetings: [], thanks: [], bye: [], identity: [], qa: [], glossary: [], code: [], images: [], brain: [] };
 const G = { es: "hola", de: "Hallo", it: "ciao", pt: "olá", ru: "Привет", tr: "Merhaba", ja: "こんにちは", ko: "안녕하세요", hi: "नमस्ते", id: "Halo", nl: "Hallo", pl: "Cześć", vi: "Xin chào", th: "สวัสดี", he: "שלום", el: "Γεια σου", sv: "Hej" };
 for (const k in G) tasks.greetings.push([G[k], /ersoub/i]);
 for (const q of ["gracias", "danke", "Спасибо", "Terima kasih", "ขอบคุณ", "תודה", "شكرا", "thanks", "merci", "谢谢"]) tasks.thanks.push([q, /\S/]);
@@ -29,6 +29,8 @@ try { const lx = JSON.parse(fs.readFileSync(path.join(__dirname, "lexicon.json")
 } catch (e) {}
 // code: language x task
 for (const [q, w] of [["اكتب كود فيبوناتشي بايثون", "```python"], ["اكتب كود عدد اولي في جافا", "```java"], ["اعطني كود ترتيب بلغة php", "```php"], ["كيف اقرأ ملف بالسي بلس بلس", "```cpp"], ["اكتب مثال sql انشاء جدول", "CREATE TABLE"], ["كيف اعمل زر في html", "<button"], ["اكتب لي دالة بجافاسكريبت", "```javascript"], ["write a factorial function in python", "def factorial"], ["اكتب كود حلقة تكرار بالسي شارب", "```csharp"], ["اكتب كود عكس نص بجافاسكريبت", "reverse()"], ["اكتب كود hello world بلغة rust", "Hello from Rust"], ["hello world in kotlin", "Hello from Kotlin"], ["ما هي لغة zig", "Zig toolchain"], ["ما هي لغات الألعاب", "GDScript"], ["كم لغة برمجة تعرف", "79"], ["قالب صفحة هبوط", "dir=\"rtl\""], ["قالب خادم API بـ Node", "createServer"], ["اعطني قالب لعبة godot", "Coyote"], ["ما هي قوالبك", "15"], ["الفرق بين rust و go", "Go"], ["اعطني قالب محرك بحث tf-idf", "cosine"], ["ما هو Developer Studio", "79 لغة"], ["أوامر Developer Studio", "--scaffold"], ["ما هو فاحص البيئة doctor", "Node.js وPython"], ["مشروع متكامل لقالب خادم API بـ Node", "package.json"]]) tasks.code.push([q, new RegExp(w.replace(/[`<()\\]/g, m => "\\" + m))]);
+// new brain (PKL library): every answer must contain a fact from the library
+for (const [q, w] of [["ما هي صيغة المعادلة التربيعية", "b² - 4ac"], ["ما هو قانون بايز", "Bayes"], ["قانون اوم", "V = IR"], ["ما هي طبقات نموذج OSI", "Transport"], ["ما هي طبقات الغلاف الجوي", "Troposphere"], ["ما هي ترتيب الكواكب", "Neptune"], ["ما هي مبادئ SOLID", "Liskov"], ["ما هو RAG", "Hybrid Retrieval"], ["ما هي معدلات الاطارات في الفيديو", "24 fps"], ["ما هي لغات العائلة السامية", "Amharic"], ["ما هو ACID", "Durability"], ["كم سرعة الضوء", "299"]]) tasks.brain.push([q, new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))]);
 // images: scenes must contain the right drawings and colours
 for (const [q, w] of [["ارسم بيتا وشجرة وشمسا", /<polygon[^>]*#b91c1c/], ["ارسم قارب وسمكة وبحر", /#0ea5e9/], ["ارسم سيارة زرقاء وجبل", /#2563eb/], ["ارسم منظر ليلي فيه قمر", /#0b1d4a/], ["ارسم قوس قزح وغيمة", /#8b5cf6/], ["ارسم شعار نجمة حمراء باسم رمح", /رمح/], ["ارسم صاروخ ونيون", /<filter id="gl/], ["ارسم بيت وغروب", /#7c2d92/]]) tasks.images.push([q, w]);
 let QAQ = []; try { QAQ = [].concat(...JSON.parse(fs.readFileSync(path.join(__dirname, "qa.json"), "utf8")).map(e => e.q)); } catch (e) {}   // terms that qa.json already answers by hand

@@ -858,6 +858,52 @@ function devAnswer(q, lang) {
   }
   return null;
 }
+// ================= NEW BRAIN (brain.jsonl, built by build-brain.js from the PKL file + the old brain) =================
+const BR = { recs: [], df: new Map(), bridge: [], vocab: new Set() };
+const BR_STOP = new Set(["ما", "هو", "هي", "ماذا", "من", "في", "على", "الى", "عن", "هل", "كيف", "لماذا", "اشرح", "لي", "اخبرني", "قل", "عرف", "تعريف", "معني", "مفهوم", "ممكن", "لو", "سمحت", "رجاء", "هذا", "هذه", "ذلك", "و", "او", "ب", "ك", "ل",
+  "what", "is", "are", "the", "a", "an", "of", "for", "to", "in", "on", "how", "do", "does", "explain", "tell", "me", "about", "please", "give", "show", "and", "or", "with", "can", "you", "my", "i"]);
+function brTok(s) { return qaNorm(s).replace(/[^\p{L}\p{N}_+#'.-]+/gu, " ").split(/\s+/).map(w => w.replace(/^['.-]+|['.-]+$/g, "").replace(/^(?:وال|بال|لل|ال)(?=.{2,})/, "")).filter(w => w && !BR_STOP.has(w)); }
+(function loadBrain() {
+  let txt = ""; try { txt = fs.readFileSync(path.join(__dirname, "brain.jsonl"), "utf8"); } catch (e) { return; }
+  for (const ln of txt.split("\n")) {
+    if (!ln.trim()) continue; let r; try { r = JSON.parse(ln); } catch (e) { continue; }
+    if (r.kind === "bridge") { BR.bridge.push({ ar: (r.tags || []).map(x => brTok(x).join(" ")).filter(Boolean), en: String(r.content).split(",").map(x => x.trim().toLowerCase()), name: r.title }); continue; }
+    r._t = new Set(brTok([r.title, (r.tags || []).join(" "), r.content].join(" "))); r._k = new Set(brTok([r.title, (r.tags || []).join(" "), String(r.content).split(":")[0].slice(0, 60)].join(" ")));   // title, tags and the label before the first colon
+    BR.recs.push(r); for (const t of r._t) { BR.df.set(t, (BR.df.get(t) || 0) + 1); BR.vocab.add(t); }
+  }
+})();
+function brainClean(t) {
+  return String(t).replace(/\$\$?([^$]+)\$\$?/g, (m, x) => texToText(x)).replace(/\*\*/g, "").replace(/\s{2,}/g, " ").trim();
+}
+function brainFind(q, lang) {
+  if (!BR.recs.length) return null;
+  let toks = brTok(q); if (!toks.length || toks.length > 14) return null;
+  const terms = new Set(), names = [];
+  const joined = " " + toks.join(" ") + " ";
+  for (const b of BR.bridge) for (const p of b.ar) if (p && joined.includes(" " + p + " ")) { b.en.forEach(e => terms.add(e)); names.push(b.name); const ps = new Set(p.split(" ")); toks = toks.filter(t => !ps.has(t)); break; }
+  let unknown = 0;
+  if (!names.length) for (const t of toks) { if (BR.vocab.has(t)) terms.add(t); else unknown++; }   // when a bridge phrase matched, leftover words (e.g. "صيغة") are ignored
+  if (!terms.size || unknown > ((toks.length >= 4 || names.length) ? 1 : 0)) return null;
+  const N = BR.recs.length, idf = t => Math.log(1 + N / (BR.df.get(t) || N));
+  const known = [...terms].filter(t => BR.vocab.has(t)); if (!known.length) return null;
+  const total = known.reduce((s, t) => s + idf(t), 0);
+  const scored = [];
+  for (const r of BR.recs) {
+    let m = 0, kt = 0; for (const t of known) if (r._t.has(t)) { const w = idf(t); m += w; if (r._k.has(t)) kt += w * 0.5; }
+    if (m / total >= 0.6 && m >= 3 && (r.source_archive === "CORE_PKL" || known.some(t => r._k.has(t)))) scored.push([m + kt, r]);   // at least one matched word must be in the record's title/tags/label (stops false hits from body text)
+  }
+  if (!scored.length) return null;
+  scored.sort((a, b) => b[0] - a[0]);
+  const top = scored[0][0];
+  let pick = scored.filter(s => s[0] >= top * 0.85).slice(0, 2).map(s => s[1]);
+  if (pick[0].source_archive === "CORE_PKL" && pick[0].kind !== "code" && pick[0].source_path) {   // a PKL hit shows its whole small section (e.g. all 5 RAG steps), not one line
+    const sec = BR.recs.filter(x => x.source_path === pick[0].source_path && x.kind !== "code");
+    if (sec.length > 1 && sec.length <= 10 && sec.reduce((n, x) => n + x.content.length, 0) <= 1600) pick = sec;
+  }
+  const ar = lang === "ar";
+  const head = names.length ? `**${names[0]}**\n` : "";
+  return head + pick.map(r => (r.kind === "code" ? "```\n" + r.content + "\n```" : (r.title && !/^qa|gloss$/.test(r.kind) && r.title !== r.content.slice(0, r.title.length) ? `**${brainClean(r.title)}**\n` : "") + brainClean(r.content))).join("\n\n") + (ar ? "\n\n_(من المكتبة المعرفية الدائمة)_" : "\n\n_(from the permanent knowledge library)_");
+}
 async function replyCore(b) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
@@ -876,6 +922,7 @@ async function replyCore(b) {
   { const da = p.q.length <= 200 && mode !== "image" && devAnswer(p.q, p.lang); if (da) return { text: da, silent: true }; }
   { const ca = p.q.length <= 200 && codeAnswer(p.q, p.lang, mode === "code"); if (ca) return { text: ca, silent: true }; }
   if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
+  { const bf = p.q.length <= 160 && brainFind(p.q, p.lang); if (bf) return { text: bf, silent: true }; }   // new brain (PKL library) before web search
   const r = await answerFull(b);        // search + verification
   if (r && r.none && r.lang === "ar") { const sg = qaSuggest(p.q); if (sg.length) r.text += "\n\nهل تقصد أحد هذه الأسئلة؟\n" + sg.map(x => "• " + x).join("\n"); }
   return r;
