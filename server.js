@@ -1017,6 +1017,7 @@ function limited(ip) {
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization" };
 const PAGE = path.join(__dirname, "index.html");
 const server = http.createServer((req, res) => {
+  if (req.method === "HEAD") req.method = "GET";   // crawlers and uptime checkers may probe with HEAD (Node drops the body)
   const url = (req.url || "/").split("?")[0];
   if (req.method === "OPTIONS") { res.writeHead(204, CORS); return res.end(); }
   if (req.method === "GET" && url === "/config") { res.writeHead(200, { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-cache" }); return res.end(JSON.stringify({ url: SUPABASE_URL, key: SUPABASE_ANON_KEY })); }
