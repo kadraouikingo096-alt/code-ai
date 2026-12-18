@@ -904,7 +904,68 @@ function brainFind(q, lang) {
   const head = names.length ? `**${names[0]}**\n` : "";
   return head + pick.map(r => (r.kind === "code" ? "```\n" + r.content + "\n```" : (r.title && !/^qa|gloss$/.test(r.kind) && r.title !== r.content.slice(0, r.title.length) ? `**${brainClean(r.title)}**\n` : "") + brainClean(r.content))).join("\n\n") + (ar ? "\n\n_(من المكتبة المعرفية الدائمة)_" : "\n\n_(from the permanent knowledge library)_");
 }
-async function replyCore(b) {
+// ================= spelling tolerance: "مرغبا" -> "مرحبا", "غيف حالك" -> "كيف حالك", "helo" -> "hello" =================
+// Weighted edit distance: look-alike / sound-alike letters and neighbouring keys are cheap to swap, other edits cost 1.
+const SP_COST = new Map();
+(function () {
+  const setC = (g, c) => { for (const a of g) for (const b of g) if (a !== b && !(SP_COST.has(a + b) && SP_COST.get(a + b) <= c)) SP_COST.set(a + b, c); };
+  [["ا", "أ", "إ", "آ", "ء"], ["ه", "ة"], ["ي", "ى", "ئ"], ["و", "ؤ"]].forEach(g => setC(g, 0.2));
+  [["ح", "خ", "ج", "ه", "ع", "غ"], ["ك", "ق", "غ"], ["س", "ص", "ث", "ش"], ["ت", "ط", "ث"], ["د", "ذ", "ض"], ["ز", "ذ", "ظ", "ر"], ["ض", "ظ", "ص"], ["ب", "ت", "ث", "ن", "ي"], ["م", "ن"]].forEach(g => setC(g, 0.4));
+  const rows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];                       // keyboard neighbours (Latin)
+  rows.forEach((row, r) => [...row].forEach((ch, i) => {
+    for (const [dr, di] of [[0, -1], [0, 1], [-1, 0], [-1, 1], [1, -1], [1, 0]]) { const rr = rows[r + dr]; const c2 = rr && rr[i + di]; if (c2 && !SP_COST.has(ch + c2)) SP_COST.set(ch + c2, 0.5); }
+  }));
+})();
+function spDist(a, b) {
+  const n = a.length, m = b.length; if (Math.abs(n - m) > 1) return 9;
+  let prev2 = null, prev = Array.from({ length: m + 1 }, (_, j) => j * 0.85);
+  for (let i = 1; i <= n; i++) {
+    const cur = [i * 0.85];
+    for (let j = 1; j <= m; j++) {
+      const sub = a[i - 1] === b[j - 1] ? 0 : (SP_COST.get(a[i - 1] + b[j - 1]) ?? 1);
+      let v = Math.min(prev[j] + 0.85, cur[j - 1] + 0.85, prev[j - 1] + sub);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, prev2[j - 2] + 0.6);   // swapped neighbours
+      cur[j] = v;
+    }
+    prev2 = prev; prev = cur;
+  }
+  return prev[m];
+}
+let SPV = null;                                   // vocabulary: normalised word -> how often it appears in the brain
+function spVocab() {
+  if (SPV) return SPV; SPV = new Map();
+  const add = w => { w = String(w).toLowerCase(); if (w.length >= 3 && w.length <= 18 && /^[\p{L}']+$/u.test(w)) SPV.set(w, (SPV.get(w) || 0) + 1); };
+  const addAr = x => String(x).split(/\s+/).forEach(w => { const t = spNorm(w); add(t); add(t.replace(/^(?:وال|بال|لل|ال)(?=.{3,})/, "")); });
+  "مرحبا اهلا اهلين هلا سلام السلام عليكم كيف حالك حال شكرا جزيلا وداعا صباح مساء الخير النور من انت اسمك ما هي هو ماذا لماذا متى اين كم اشرح اكتب ارسم صورة لعبة كود برنامج عاصمة تعريف معني فرق بين اعطني اريد ساعدني مساعدة هل يمكن ممكن عربي انجليزي فرنسي رياضيات فيزياء كيمياء تاريخ جغرافيا بايثون جافا سكريبت موقع تطبيق خوارزمية قاعدة بيانات".split(" ").forEach(addAr);
+  "hello hi hey thanks thank you please how are what is who the a an of for explain write draw image game code program capital meaning difference between give help can could would should python java javascript website application algorithm database goodbye bye good morning evening night".split(" ").forEach(add);
+  for (const e of QA) for (const r of e.raw || []) addAr(r.replace(/[؟?!.،,]/g, " "));
+  for (const w of BR.vocab) add(w);
+  for (const w of ENSET) add(w);
+  for (const g of GLOSS) for (const n of g.names) addAr(n);
+  return SPV;
+}
+const spNorm = w => String(w).toLowerCase().replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+function spellFix(text) {
+  const V = spVocab(); let changed = false;
+  const out = String(text).replace(/[\p{L}']+/gu, tok => {
+    if (tok.length < 3 || tok.length > 18) return tok;
+    const t = spNorm(tok), pm = t.match(/^(?:وال|بال|لل|ال|و|ب|ل)(?=.{3,})/), pre = pm ? pm[0] : "", core = t.slice(pre.length);
+    if (V.has(t) || V.has(core)) return tok;
+    const limit = core.length <= 3 ? 0.5 : core.length === 4 ? 0.9 : 1.0;
+    let best = null, bd = 9, second = 9;
+    for (const [w, f] of V) {
+      for (const [x, y, p] of [[t, w, ""], [core, w, pre]]) {
+        if (Math.abs(x.length - y.length) > 1) continue;
+        const d = spDist(x, y) - Math.min(0.1, f / 1000);          // frequent words win ties
+        if (d < bd) { second = bd; bd = d; best = p + w; } else if (d < second && p + w !== best) second = d;
+      }
+    }
+    if (best && bd <= limit && second - bd >= 0.25 && /[؀-ۿ]/.test(tok) === /[؀-ۿ]/.test(best)) { changed = true; return best; }
+    return tok;
+  });
+  return { text: out, changed };
+}
+async function replyCore0(b, stage) {
   const agent = String(b.agent || "tutor");
   if (agent === "test") return { text: "ok" };
   { const pp = prepare(b);   // developer catalogue first for "hello world in X" and "template ..." (before greetings and game generators)
@@ -923,9 +984,23 @@ async function replyCore(b) {
   { const ca = p.q.length <= 200 && codeAnswer(p.q, p.lang, mode === "code"); if (ca) return { text: ca, silent: true }; }
   if (mode === "code") return { text: NEED_MODEL[p.lang] || NEED_MODEL.ar, silent: true };
   { const bf = p.q.length <= 160 && brainFind(p.q, p.lang); if (bf) return { text: bf, silent: true }; }   // new brain (PKL library) before web search
+  if (stage === "local") return null;     // local layers only (used to try the spell-corrected question first)
   const r = await answerFull(b);        // search + verification
   if (r && r.none && r.lang === "ar") { const sg = qaSuggest(p.q); if (sg.length) r.text += "\n\nهل تقصد أحد هذه الأسئلة؟\n" + sg.map(x => "• " + x).join("\n"); }
   return r;
+}
+// 1) local layers with the original text, 2) local layers with a spell-corrected text, 3) web search with the original text
+async function replyCore(b) {
+  let r = await replyCore0(b, "local"); if (r) return r;
+  try {
+    const q0 = prepare(b).q, sf = q0.length <= 120 ? spellFix(q0) : { changed: false };
+    if (sf.changed) {
+      const b2 = Object.assign({}, b, { messages: [{ role: "user", content: sf.text }] });
+      const r2 = await replyCore0(b2, "local");
+      if (r2 && typeof r2.text === "string") { if (q0.split(/\s+/).length >= 3) r2.text = (prepare(b).lang === "ar" ? "فهمتُ سؤالك هكذا: «" : "I understood: “") + sf.text + (prepare(b).lang === "ar" ? "»\n\n" : "”\n\n") + r2.text; return r2; }
+    }
+  } catch (e) { /* spelling help is optional */ }
+  return replyCore0(b, "full");
 }
 async function replyFull(b) {
   const out = await replyCore(b);
